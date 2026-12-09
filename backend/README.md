@@ -18,9 +18,9 @@ A root-level `render.yaml` Blueprint is included. It defines a Node.js Web Servi
 
 Deployment steps:
 
-1. Merge the backend integration PR into `main` after reviewing it.
+1. The current Blueprint points at the PR branch `feature/resend-auth-backend` because the backend has not yet been merged into `main`.
 2. Sign in to Render and connect the GitHub account that has access to `MYG-1107/Auth-Auth`.
-3. In Render, select **New → Blueprint** and choose this repository's `main` branch. Render will detect the root `render.yaml`.
+3. Create the Blueprint using this repository and the `feature/resend-auth-backend` branch. Render detects the root `render.yaml`.
 4. Review the service settings. The initial plan is `free` for testing only; it spins down after 15 minutes without inbound traffic and the next request can take around one minute to wake it.
 5. Render will prompt for the three variables marked `sync: false`. Enter their values directly in Render:
    - `MONGODB_URI`: MongoDB connection string for the application database.
@@ -31,6 +31,7 @@ Deployment steps:
 8. When deployment succeeds, open `https://expensedesk-auth-api.onrender.com/api/v1/health`. A healthy result is JSON with `status: ok`; the health check also pings MongoDB.
 9. Copy the actual `onrender.com` API origin from Render and update `apiBaseUrl` in the repository-root `auth-config.js`. The URL is public configuration; the Resend key is not.
 10. Push the frontend configuration change and test signup, verification, login, `/auth/me`, logout, forgot-password and reset-password.
+11. After PR #3 is merged, change the Blueprint/service branch to `main` so production deployment tracks the protected default branch.
 
 If Render reports a missing GitHub repository, check the Render GitHub App installation permissions and grant access to this repository. Do not share your Render account password or API token in chat.
 
