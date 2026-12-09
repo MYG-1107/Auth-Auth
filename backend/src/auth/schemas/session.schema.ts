@@ -25,5 +25,3 @@ export class Session {
 }
 
 export const SessionSchema = SchemaFactory.createForClass(Session);
-SessionSchema.index({ tokenHash: 1 }, { unique: true });
-SessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
