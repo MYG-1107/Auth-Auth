@@ -1,3 +1,5 @@
+import { URL } from 'node:url';
+
 export function validateEnvironment(
   environment: Record<string, unknown>,
 ): Record<string, unknown> {
