@@ -10,6 +10,10 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
 
+  // Render sits behind a trusted reverse proxy. Trust one hop so Express
+  // can derive the client IP for throttling from forwarded headers.
+  (app.getHttpAdapter().getInstance() as any).set('trust proxy', 1);
+
   app.use(helmet());
   app.use(cookieParser());
   app.setGlobalPrefix('api/v1');
@@ -27,9 +31,6 @@ async function bootstrap(): Promise<void> {
     maxAge: 600,
   });
 
-  // Reject browser-originated state changes from origins outside the allowlist.
-  // Requests without an Origin header (for example, trusted server-to-server calls)
-  // are still subject to authentication, validation and rate limits.
   app.use((req: any, res: any, next: () => void) => {
     const method = String(req.method || '').toUpperCase();
     const origin = req.headers.origin as string | undefined;
@@ -50,7 +51,7 @@ async function bootstrap(): Promise<void> {
     }),
   );
 
-  const port = config.get<number>('PORT', 3000);
+  const port = config.get<number>('PORT', 10000);
   await app.listen(port, '0.0.0.0');
 }
 
