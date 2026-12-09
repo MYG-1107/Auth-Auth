@@ -1,63 +1,51 @@
-# Expense Approval System — Static Website
+# ExpenseDesk — Expense Approval System
 
-A responsive, dependency-free frontend prototype for an employee expense approval workflow, with a focus on authentication and authorization.
+Responsive static website prototype for employee expense claims, manager approval workflows and finance visibility.
 
-## Product idea
+## Pages
 
-Employees submit expense claims such as travel and food. Managers review, approve, or reject requests only within their configured approval limit. Finance has visibility across all expense records.
+- `/` — public product overview and expense workflow.
+- `/signup/` — create-account form UI.
+- `/login/` — login form UI and clearly labelled dashboard demo entry.
+- `/forgot-password/` — password recovery form UI.
+- `/verify-email/` — email verification status page.
+- `/dashboard/` — the existing expense workspace, moved to a dedicated route.
 
-## Prototype screens
+## Static preview behaviour and limitations
 
-- **Overview:** summary cards, sample spend chart, process explanation, and recent expense activity.
-- **My expenses:** a sample employee claim list with search and status filters.
-- **Approvals:** a manager queue showing requests within and above the configured approval limit.
-- **All expenses:** an organization-wide sample expense register for the Finance role.
-- **Roles & access:** a concise role and permission overview, plus an approval-limit flow.
+The account forms do not send credentials to a server. They show integration messages instead. The Login page includes a separate **Open the dashboard demo preview** action. It sets a temporary `sessionStorage` flag so the existing dashboard can be inspected in the same browser tab.
 
-The role selector is a **visual role preview**, not authentication. It changes which prototype screens are shown so reviewers can inspect the intended employee, manager, and finance experiences.
+This flag is **not authentication** and can be bypassed by anyone who can inspect or edit browser state. The dashboard preview must not contain real employee or financial data. Production authentication and authorization must be implemented and enforced by a backend before client use.
 
 ## Run locally
 
-No install or build command is required.
+From the repository root:
 
-1. Clone the repository.
-2. Open index.html in a browser, or run a local static server:
+    python -m http.server 8000
 
-       python -m http.server 8000
+Open http://localhost:8000/. The folder-based routes resolve to their `index.html` files on a static server.
 
-3. Open http://localhost:8000.
+## Image API
 
-## Static prototype limitations
+The public home page searches Wikimedia Commons at runtime using its MediaWiki Action API. Image results are required to include a publicly available HTTPS thumbnail and a license label; the page displays attribution and links to the original file description. Images use descriptive alt text, lazy loading and async decoding. If the API is temporarily unavailable, a fallback placeholder is displayed.
 
-This branch contains presentation and local UI interactions only. It does **not**:
+## SEO and deployment
 
-- Register users or verify passwords.
-- Create real login sessions or issue tokens.
-- Save expenses, receipts, or approval decisions.
-- Enforce approval limits or authorize access to records.
-- Connect to an API, database, or finance platform.
+- `sitemap.xml` and `robots.txt` are included.
+- Each page has a unique title, description, canonical URL and Open Graph metadata.
+- `assets/og-expensedesk.svg` is the social sharing graphic (SVG social-card support varies; a PNG/JPEG may be more widely supported by some crawlers).
+- Page routes use clean directory slugs.
+- See [docs/SEO_CHECKLIST.md](docs/SEO_CHECKLIST.md) for the fifteen requested checks and manual post-deployment items.
+- GitHub Pages HTTPS enforcement must be enabled manually in repository Settings → Pages. Run Lighthouse/PageSpeed and a broken-link crawl after deployment; source review cannot certify live metrics.
 
-The sample data and all monetary amounts are fictional. The precise manager approval limit and any escalation route must be defined by the business before backend implementation.
+## Resend email integration
 
-## Security direction for the production application
+See [docs/RESEND_EMAIL_INTEGRATION.md](docs/RESEND_EMAIL_INTEGRATION.md). Resend can deliver verification and password-reset emails, but the backend must own account creation, token generation/validation, password hashing, sessions and authorization. Never add SMTP passwords or Resend API keys to static HTML or browser JavaScript.
 
-The uploaded Team Architecture Development Plan establishes that the backend—not frontend visibility—must make authoritative authentication and authorization decisions. The production implementation should therefore:
+`auth-config.js` contains only a public API base URL placeholder and proposed endpoint paths. No secrets belong there.
 
-1. Authenticate users and establish server-managed sessions.
-2. Use named permissions mapped to roles instead of scattered hard-coded role checks.
-3. Validate the requester, role, permission, resource ownership/scope, and approval limit on every protected operation.
-4. Deny by default and apply least privilege.
-5. Record security-sensitive actions in an audit trail without recording passwords, raw tokens, or other secrets.
+## Production architecture direction
 
-The architecture plan proposes an Angular + TypeScript frontend and a NestJS + TypeScript modular-monolith API, with MongoDB/Mongoose for persistent records and Valkey or Redis for temporary state. OpenAPI, automated tests, and security checks are also part of that proposed toolchain. Confirm approved versions and final decisions with the team before implementation.
+The uploaded team architecture plan proposes Angular + TypeScript for the frontend, NestJS + TypeScript for the API, MongoDB/Mongoose for persistent records and Valkey or Redis for temporary state. Confirm the approved stack and versions with the team before introducing backend packages.
 
-## Suggested future modules
-
-- Authentication and sessions
-- Users and role/permission catalogue
-- Expense submissions and receipt metadata
-- Approval policies and manager limits
-- Finance reporting / organization-wide expense visibility
-- Audit events and security monitoring
-
-Keep backend authorization and business rules separate from UI components. A hidden menu item or disabled button must never be treated as a security boundary.
+The backend must validate identity, role, named permissions, record ownership/scope and the manager approval limit for every protected operation. Apply deny-by-default and least privilege, and audit sensitive actions.
