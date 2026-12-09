@@ -15,7 +15,7 @@ Resend's documented SMTP settings include:
 - Password: your Resend API key
 - Port 465 for SSL/SMTPS; Resend also documents TLS/STARTTLS submission options.
 
-Official SMTP guide: https://resend.com/docs/send-with-smtp
+Official SMTP guide: https://resend.com/changelog/smtp-service
 
 ## Keep secrets out of the frontend
 
