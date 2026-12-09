@@ -19,5 +19,3 @@ export class VerificationToken {
 }
 
 export const VerificationTokenSchema = SchemaFactory.createForClass(VerificationToken);
-VerificationTokenSchema.index({ tokenHash: 1 }, { unique: true });
-VerificationTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
