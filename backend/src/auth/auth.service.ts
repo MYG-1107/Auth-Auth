@@ -88,11 +88,15 @@ export class AuthService {
   }
 
   async verifyEmail(token: string): Promise<{ message: string }> {
-    const record = await this.verificationTokens.findOne({
-      tokenHash: this.hashToken(token),
-      expiresAt: { $gt: new Date() },
-      consumedAt: null,
-    });
+    const record = await this.verificationTokens.findOneAndUpdate(
+      {
+        tokenHash: this.hashToken(token),
+        expiresAt: { $gt: new Date() },
+        consumedAt: null,
+      },
+      { $set: { consumedAt: new Date() } },
+      { new: true },
+    );
 
     if (!record) {
       throw new BadRequestException('This verification link is invalid, expired or already used.');
@@ -106,8 +110,6 @@ export class AuthService {
     user.isEmailVerified = true;
     await user.save();
 
-    record.consumedAt = new Date();
-    await record.save();
     await this.verificationTokens.deleteMany({ userId: user._id, _id: { $ne: record._id } });
 
     // Verification remains successful even if the optional welcome message is delayed.
@@ -180,11 +182,15 @@ export class AuthService {
       throw new BadRequestException('The passwords do not match.');
     }
 
-    const record = await this.passwordResetTokens.findOne({
-      tokenHash: this.hashToken(dto.token),
-      expiresAt: { $gt: new Date() },
-      consumedAt: null,
-    });
+    const record = await this.passwordResetTokens.findOneAndUpdate(
+      {
+        tokenHash: this.hashToken(dto.token),
+        expiresAt: { $gt: new Date() },
+        consumedAt: null,
+      },
+      { $set: { consumedAt: new Date() } },
+      { new: true },
+    );
 
     if (!record) {
       throw new BadRequestException('This password reset link is invalid, expired or already used.');
@@ -198,9 +204,6 @@ export class AuthService {
       { _id: record.userId, isActive: true },
       { $set: { passwordHash } },
     );
-
-    record.consumedAt = new Date();
-    await record.save();
 
     // Revoke every existing login after a password reset.
     await Promise.all([
