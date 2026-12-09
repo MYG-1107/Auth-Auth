@@ -36,6 +36,9 @@ export function validateEnvironment(
   if (sameSite === 'none' && !secure) {
     throw new Error('AUTH_COOKIE_SECURE=true is required when AUTH_COOKIE_SAME_SITE=none.');
   }
+  if (String(environment.NODE_ENV || 'development') === 'production' && !secure) {
+    throw new Error('AUTH_COOKIE_SECURE=true is required in production.');
+  }
 
   return environment;
 }
