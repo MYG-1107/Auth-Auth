@@ -16,11 +16,11 @@ Do not use `onboarding@resend.dev` as a production sender. Resend's test sender 
 
 ## 2. Render deployment
 
-A root-level `render.yaml` Blueprint is included. After PR #3 is reviewed and merged into `main`:
+A root-level `render.yaml` Blueprint is included. PR #3 is currently open, so the Blueprint initially points to `feature/resend-auth-backend`. This allows a first test deployment without deploying incomplete code from `main`. After the PR is merged, switch the Blueprint/service source branch to `main`.
 
 1. Open [Render Dashboard](https://dashboard.render.com/).
 2. Connect the GitHub account that can access `MYG-1107/Auth-Auth`.
-3. Select **New → Blueprint** and choose this repository's `main` branch.
+3. Select **New → Blueprint** and choose this repository's `feature/resend-auth-backend` branch.
 4. Render reads `render.yaml` and proposes a Web Service named `expensedesk-auth-api` in Singapore. It uses `backend/` as root directory.
 5. Review the free plan selection. This is for testing only: Render's free services spin down after 15 minutes of inactivity and the next request may take about one minute to wake.
 6. When prompted for the variables marked `sync: false`, enter these directly in Render:
