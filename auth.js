@@ -12,6 +12,14 @@
   if (form) {
     form.addEventListener("submit", event => {
       event.preventDefault();
+      if (form.dataset.authForm === "signup") {
+        const passwordValue = form.querySelector('[name="password"]')?.value || "";
+        const confirmValue = form.querySelector('[name="confirmPassword"]')?.value || "";
+        if (passwordValue !== confirmValue) {
+          showMessage("The passwords do not match. Please check both password fields.");
+          return;
+        }
+      }
       const messages = {
         signup: "The sign-up form is ready for backend integration, but registration is not connected yet. No details were sent or stored. Do not use a real password in this preview.",
         login: "Login is not connected to an authentication API yet. No credentials were sent or stored. Use the clearly labelled demo preview below to inspect the dashboard.",
