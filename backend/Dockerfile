@@ -1,4 +1,4 @@
-FROM node:22.12-alpine AS build
+FROM node:22.12-bookworm-slim AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm install
@@ -6,7 +6,7 @@ COPY tsconfig*.json ./
 COPY src ./src
 RUN npm run build
 
-FROM node:22.12-alpine AS runtime
+FROM node:22.12-bookworm-slim AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package*.json ./
