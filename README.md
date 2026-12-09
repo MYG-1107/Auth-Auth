@@ -29,9 +29,9 @@ Implemented API workflows:
 - Welcome, verification and password-reset email templates sent using the Resend Node.js SDK.
 - DTO validation, exact-origin CORS, security headers and request throttling.
 
-See [backend/README.md](backend/README.md) for local setup, environment variables, routes, cookie deployment requirements and security notes. See [docs/RESEND_EMAIL_INTEGRATION.md](docs/RESEND_EMAIL_INTEGRATION.md) for the Resend account checklist.
+See [backend/README.md](backend/README.md) for local setup, Render deployment, environment variables, routes, cookie requirements and security notes. The root [render.yaml](render.yaml) defines the Render Blueprint. See [docs/RESEND_EMAIL_INTEGRATION.md](docs/RESEND_EMAIL_INTEGRATION.md) for the Resend account checklist.
 
-## Important configuration still required
+## Render deployment\n\nA Render Blueprint is provided at the repository root. After this PR is merged into `main`, connect the GitHub repository in Render and create a Blueprint from the `main` branch. Render prompts for the MongoDB URI, Resend API key and verified sender address. See [backend/README.md](backend/README.md) for the exact setup sequence.\n\nThe initial Blueprint uses Render's free plan for testing. Free web services sleep after 15 minutes without inbound traffic and may take around a minute to wake. Choose a paid plan for always-on production behavior.\n\n## Important configuration still required
 
 The source code does not contain a Resend API key, MongoDB credentials or a deployed API URL. Before live email/authentication can work:
 
