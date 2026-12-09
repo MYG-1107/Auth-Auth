@@ -15,5 +15,6 @@ export interface AuthenticatedSession {
 }
 
 export interface AuthenticatedRequest extends Request {
+  cookies?: Record<string, string | undefined>;
   authenticated?: AuthenticatedSession;
 }
