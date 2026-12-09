@@ -14,7 +14,7 @@ export class VerificationToken {
   @Prop({ required: true, index: { expireAfterSeconds: 0 } })
   expiresAt!: Date;
 
-  @Prop({ default: null })
+  @Prop({ type: Date, default: null })
   consumedAt!: Date | null;
 }
 
