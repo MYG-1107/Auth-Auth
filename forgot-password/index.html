@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b2c">
+  <title>Reset your ExpenseDesk password | ExpenseDesk</title>
+  <meta name="description" content="Request a password reset for your ExpenseDesk account. Email delivery will be connected through the backend.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://myg-1107.github.io/Auth-Auth/forgot-password/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Reset your ExpenseDesk password | ExpenseDesk">
+  <meta property="og:description" content="Request a password reset for your ExpenseDesk account. Email delivery will be connected through the backend.">
+  <meta property="og:url" content="https://myg-1107.github.io/Auth-Auth/forgot-password/">
+  <meta property="og:image" content="https://myg-1107.github.io/Auth-Auth/assets/og-expensedesk.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../auth.css">
+  <script src="../auth-config.js" defer></script>
+  <script src="../auth.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#auth-main">Skip to form</a>
+  <header class="auth-header">
+    <a class="auth-brand" href="../"><span class="auth-brand-mark">E</span><span>Expense<span>Desk</span></span></a>
+    <div class="header-link">Remember your password? <a class="inline-link" href="../login/">Log in</a></div>
+  </header>
+  <main id="auth-main" class="auth-layout">
+    <aside class="auth-story">
+      <div class="auth-story-content">
+        <div class="story-label"><i></i> EXPENSE APPROVAL SYSTEM</div>
+        <h2>One workspace.<br>Clear responsibilities.</h2>
+        <p>Employees submit claims. Managers review within their approval authority. Finance sees the organization-wide picture.</p>
+        <div class="story-steps">
+          <div class="story-step"><span>↑</span><div><b>Submit</b><small>Record the expense</small></div></div>
+          <div class="story-step"><span>◷</span><div><b>Review</b><small>Check approval authority</small></div></div>
+          <div class="story-step"><span>✓</span><div><b>Track</b><small>Keep the process visible</small></div></div>
+        </div>
+      </div>
+      <div class="story-foot">ROLE-BASED ACCESS · APPROVAL LIMITS · FINANCE VISIBILITY</div>
+    </aside>
+    <section class="auth-card">
+      <div class="auth-eyebrow">ACCOUNT RECOVERY</div>
+      <h1>Forgot your password?</h1>
+      <p class="auth-subtitle">Enter the email address associated with your account. The reset email flow will work once the backend is connected.</p>
+      <form class="auth-form" data-auth-form="forgot">
+      <div class="field"><label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email" placeholder="you@company.com" required></div>
+      <button class="auth-submit" type="submit">Request reset link <span>→</span></button>
+    </form>
+      
+      <div class="auth-alert" data-auth-alert aria-live="polite"></div>
+      <a class="back-link" href="../">← Back to ExpenseDesk home</a>
+      <p class="auth-small-print">Student project preview. Authentication and email delivery are not connected yet.</p>
+    </section>
+  </main>
+  <footer class="auth-footer">© <span data-year></span> ExpenseDesk · Static prototype</footer>
+</body>
+</html>
