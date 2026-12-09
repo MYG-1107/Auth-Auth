@@ -1,0 +1,14 @@
+// Public frontend configuration only. Safe to expose in a browser.
+window.EXPENSEDESK_AUTH_CONFIG = Object.freeze({
+  apiBaseUrl: "",
+  endpoints: Object.freeze({
+    register: "/api/v1/auth/register",
+    login: "/api/v1/auth/login",
+    refresh: "/api/v1/auth/refresh",
+    logout: "/api/v1/auth/logout",
+    currentUser: "/api/v1/auth/me",
+    verifyEmail: "/api/v1/auth/verify-email",
+    forgotPassword: "/api/v1/auth/forgot-password",
+    resetPassword: "/api/v1/auth/reset-password"
+  })
+});
