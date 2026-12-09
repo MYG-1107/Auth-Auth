@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigModule } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module';
@@ -15,15 +15,9 @@ import { validateEnvironment } from './config/environment';
       envFilePath: '.env',
       validate: validateEnvironment,
     }),
-    MongooseModule.forRootAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        uri: config.getOrThrow<string>('MONGODB_URI'),
-        autoIndex: true,
-        serverSelectionTimeoutMS: 10000,
-      }),
-    }),
+    // ConfigModule.forRoot validates and loads MONGODB_URI before this
+    // synchronous module registration is constructed.
+    MongooseModule.forRoot(process.env.MONGODB_URI || ''),
     ThrottlerModule.forRoot([
       {
         name: 'default',
