@@ -12,13 +12,35 @@ NestJS API for the existing static ExpenseDesk frontend. This first backend incr
 
 The API currently persists users, one-time tokens and sessions in MongoDB. Token/session collections have TTL indexes; the application also checks expiry in every relevant query. Valkey/Redis is not required for this first increment.
 
+## Deploy to Render
+
+A root-level `render.yaml` Blueprint is included. It defines a Node.js Web Service named `expensedesk-auth-api` in Singapore, uses `backend/` as its root directory, builds with `npm install --no-audit --no-fund && npm run build`, starts with `npm start`, and checks `/api/v1/health`.
+
+Deployment steps:
+
+1. Merge the backend integration PR into `main` after reviewing it.
+2. Sign in to Render and connect the GitHub account that has access to `MYG-1107/Auth-Auth`.
+3. In Render, select **New → Blueprint** and choose this repository's `main` branch. Render will detect the root `render.yaml`.
+4. Review the service settings. The initial plan is `free` for testing only; it spins down after 15 minutes without inbound traffic and the next request can take around one minute to wake it.
+5. Render will prompt for the three variables marked `sync: false`. Enter their values directly in Render:
+   - `MONGODB_URI`: MongoDB connection string for the application database.
+   - `RESEND_API_KEY`: Resend Sending Access key restricted to the verified sending domain.
+   - `RESEND_FROM_EMAIL`: sender such as `ExpenseDesk <no-reply@auth.example.com>` on the verified domain.
+6. Confirm the remaining variables in the Blueprint: production mode, GitHub Pages frontend URL/origin, HTTPS-only cookie and `SameSite=None`.
+7. Create the Blueprint and watch the first deploy in Render's Events/Logs.
+8. When deployment succeeds, open `https://expensedesk-auth-api.onrender.com/api/v1/health`. A healthy result is JSON with `status: ok`; the health check also pings MongoDB.
+9. Copy the actual `onrender.com` API origin from Render and update `apiBaseUrl` in the repository-root `auth-config.js`. The URL is public configuration; the Resend key is not.
+10. Push the frontend configuration change and test signup, verification, login, `/auth/me`, logout, forgot-password and reset-password.
+
+If Render reports a missing GitHub repository, check the Render GitHub App installation permissions and grant access to this repository. Do not share your Render account password or API token in chat.
+
 ## Local setup
 
 1. Copy `.env.example` to `.env`.
 2. Set `MONGODB_URI`.
 3. Set `RESEND_API_KEY` to a server-side Resend Sending Access key.
 4. Set `RESEND_FROM_EMAIL` to an address on a verified Resend domain.
-5. Set `FRONTEND_BASE_URL` and `FRONTEND_ALLOWED_ORIGINS` to your actual frontend origin(s).
+5. Set `FRONTEND_BASE_URL` and `FRONTEND_ALLOWED_ORIGINS` to your actual frontend URL/origin.
 6. Run:
 
 ```bash
@@ -35,11 +57,9 @@ Update the public `apiBaseUrl` in the repository-root `auth-config.js` to the de
 
 The login endpoint sets an HttpOnly session cookie. The frontend must use `credentials: 'include'`. The `/auth/me` response issues a CSRF token that must be sent as `X-CSRF-Token` for authenticated state-changing requests such as logout.
 
-## Session-cookie deployment requirement
+## GitHub Pages cookie caveat
 
-The existing frontend is hosted on `myg-1107.github.io`. A separately hosted API is a cross-site origin. Even with `SameSite=None; Secure`, browsers or privacy settings can block third-party cookies. For reliable production authentication, use a custom frontend domain and API subdomain under the same registrable domain (for example, `app.example.com` and `api.example.com`) or route the API through a same-origin reverse proxy. Configure exact origins; do not use wildcard CORS with credentials.
-
-When frontend and API are on related subdomains, configure `AUTH_COOKIE_SAME_SITE=lax`, `AUTH_COOKIE_SECURE=true`, and, only if needed, `AUTH_COOKIE_DOMAIN=.example.com`.
+The current frontend is hosted at `myg-1107.github.io`, while the API is hosted at `*.onrender.com`. These are different sites. The Render Blueprint uses `SameSite=None; Secure` so the browser is allowed to send the session cookie cross-site, but browsers or user privacy settings that block third-party cookies may still prevent login persistence. Test in the actual browsers you need to support. For reliable production authentication, move the frontend to a custom domain with an API subdomain under the same registrable domain (for example, `app.example.com` and `api.example.com`) or use a same-origin reverse proxy.
 
 ## Email behavior
 
@@ -49,12 +69,13 @@ When frontend and API are on related subdomains, configure `AUTH_COOKIE_SAME_SIT
 - Passwords are hashed with Argon2id.
 - Password reset revokes all existing sessions.
 - Forgot-password and resend-verification endpoints return generic responses to reduce account enumeration.
-- The backend sends verification, welcome and reset emails through Resend's Node.js SDK.
+- The backend sends verification, welcome and reset emails through the Resend Node.js SDK.
 
 ## API routes
 
 | Method | Route | Purpose |
 |---|---|---|
+| GET | `/health` | API/MongoDB readiness check |
 | POST | `/auth/register` | Create a pending account and send verification |
 | POST | `/auth/verify-email` | Consume a verification token |
 | POST | `/auth/resend-verification` | Request a new verification email |
@@ -65,15 +86,15 @@ When frontend and API are on related subdomains, configure `AUTH_COOKIE_SAME_SIT
 | POST | `/auth/forgot-password` | Request password reset |
 | POST | `/auth/reset-password` | Consume reset token and change password |
 
-All routes are prefixed with `/api/v1`.
+All routes use the `/api/v1` prefix.
 
 ## Security and operational notes
 
 - Do not commit `.env` or paste API keys into issues, pull requests or chat.
 - Configure a Resend Sending Access key restricted to the verified sender domain.
 - Use HTTPS, exact CORS origins and secure cookies in production.
-- The default in-memory rate-limit storage is suitable only for a single API instance. Use a shared throttler storage adapter or gateway-level rate limiting before horizontal scaling.
-- Create/confirm MongoDB TTL indexes during deployment and retain backups according to your data policy.
+- The default in-memory rate-limit storage is suitable only for a single API instance. Use shared throttler storage or gateway-level rate limiting before horizontal scaling.
+- MongoDB TTL indexes clean up expired records asynchronously; application queries also check expiry.
 - Configure Resend webhooks and delivery monitoring as a follow-up increment.
 - Role is server-assigned to `employee` during public registration. Never accept a role from the public registration form.
-- The dashboard still contains prototype/sample expense UI. Do not enter real employee or financial information until expense CRUD, tenant scoping, authorization and audit logging are implemented and reviewed.
+- The dashboard still contains prototype/sample expense UI. Do not enter real employee or financial data until expense CRUD, tenant scoping, authorization and audit logging are implemented and reviewed.
