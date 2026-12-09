@@ -48,19 +48,18 @@
       <h1>Create your account</h1>
       <p class="auth-subtitle">Start managing your work expenses with a clearer approval process.</p>
       <form class="auth-form" data-auth-form="signup">
-      <div class="field"><label for="full-name">Full name</label><input id="full-name" name="name" type="text" autocomplete="name" placeholder="Your full name" required minlength="2"></div>
-      <div class="field"><label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email" placeholder="you@company.com" required></div>
-      <div class="field"><label for="password">Password</label><div class="password-wrap"><input id="password" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="Create a password" required><button class="toggle-password" type="button" data-toggle-password="password">SHOW</button></div><div class="password-meter"><span data-password-meter></span></div><small class="field-hint" data-password-label>Use at least 8 characters.</small></div>
-      <div class="field"><label for="confirm-password">Confirm password</label><div class="password-wrap"><input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Enter your password again" required><button class="toggle-password" type="button" data-toggle-password="confirm-password">SHOW</button></div></div>
-      <label class="check-line"><input type="checkbox" required><span>I agree to the project’s terms and understand this is a student prototype.</span></label>
-      <button class="auth-submit" type="submit">Create account <span>→</span></button>
-    </form>
-      
+        <div class="field"><label for="full-name">Full name</label><input id="full-name" name="name" type="text" autocomplete="name" placeholder="Your full name" required minlength="2" maxlength="80"></div>
+        <div class="field"><label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email" placeholder="you@company.com" required maxlength="254"></div>
+        <div class="field"><label for="password">Password</label><div class="password-wrap"><input id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" placeholder="Create a password" required><button class="toggle-password" type="button" data-toggle-password="password">SHOW</button></div><div class="password-meter"><span data-password-meter></span></div><small class="field-hint" data-password-label>Use at least 12 characters.</small></div>
+        <div class="field"><label for="confirm-password">Confirm password</label><div class="password-wrap"><input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" placeholder="Enter your password again" required><button class="toggle-password" type="button" data-toggle-password="confirm-password">SHOW</button></div></div>
+        <label class="check-line"><input type="checkbox" required><span>I agree to the project’s terms and understand this is a student prototype.</span></label>
+        <button class="auth-submit" type="submit">Create account <span>→</span></button>
+      </form>
       <div class="auth-alert" data-auth-alert aria-live="polite"></div>
       <a class="back-link" href="../">← Back to ExpenseDesk home</a>
-      <p class="auth-small-print">Student project preview. Authentication and email delivery are not connected yet.</p>
+      <p class="auth-small-print">Account creation requires the configured ExpenseDesk API and a verified email address.</p>
     </section>
   </main>
-  <footer class="auth-footer">© <span data-year></span> ExpenseDesk · Static prototype</footer>
+  <footer class="auth-footer">© <span data-year></span> ExpenseDesk</footer>
 </body>
 </html>

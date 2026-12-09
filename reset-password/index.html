@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b2c">
+  <title>Choose a new password | ExpenseDesk</title>
+  <meta name="description" content="Set a new password for your ExpenseDesk account using a one-time reset link.">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../auth.css">
+  <script src="../auth-config.js" defer></script>
+  <script src="../auth.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#auth-main">Skip to form</a>
+  <header class="auth-header">
+    <a class="auth-brand" href="../"><span class="auth-brand-mark">E</span><span>Expense<span>Desk</span></span></a>
+    <div class="header-link">Remember your password? <a class="inline-link" href="../login/">Log in</a></div>
+  </header>
+  <main id="auth-main" class="auth-layout">
+    <aside class="auth-story">
+      <div class="auth-story-content">
+        <div class="story-label"><i></i> ACCOUNT SECURITY</div>
+        <p class="story-heading">A fresh start.<br>A secure account.</p>
+        <p>Choose a new password to regain access to your ExpenseDesk workspace.</p>
+        <div class="story-steps">
+          <div class="story-step"><span>1</span><div><b>Choose</b><small>Create a strong password</small></div></div>
+          <div class="story-step"><span>2</span><div><b>Confirm</b><small>Enter it again</small></div></div>
+          <div class="story-step"><span>3</span><div><b>Sign in</b><small>Use your new password</small></div></div>
+        </div>
+      </div>
+      <div class="story-foot">ONE-TIME RESET LINK · SECURE PASSWORD STORAGE</div>
+    </aside>
+    <section class="auth-card">
+      <div class="auth-eyebrow">ACCOUNT RECOVERY</div>
+      <h1>Choose a new password</h1>
+      <p class="auth-subtitle">Enter and confirm your new password. This reset link can only be used once.</p>
+      <form class="auth-form" data-auth-form="reset">
+        <div class="field">
+          <label for="password">New password</label>
+          <div class="password-wrap">
+            <input id="password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" placeholder="At least 12 characters" required>
+            <button class="toggle-password" type="button" data-toggle-password="password">SHOW</button>
+          </div>
+          <div class="password-meter"><span data-password-meter></span></div>
+          <small class="field-hint" data-password-label>Use at least 12 characters.</small>
+        </div>
+        <div class="field">
+          <label for="confirm-password">Confirm new password</label>
+          <div class="password-wrap">
+            <input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" placeholder="Enter the new password again" required>
+            <button class="toggle-password" type="button" data-toggle-password="confirm-password">SHOW</button>
+          </div>
+        </div>
+        <button class="auth-submit" type="submit">Save new password <span>→</span></button>
+      </form>
+      <div class="auth-alert" data-auth-alert aria-live="polite"></div>
+      <a class="back-link" href="../login/">← Return to log in</a>
+      <p class="auth-small-print">After a successful password reset, existing sessions are revoked.</p>
+    </section>
+  </main>
+  <footer class="auth-footer">© <span data-year></span> ExpenseDesk</footer>
+</body>
+</html>

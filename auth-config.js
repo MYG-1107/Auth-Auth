@@ -1,4 +1,5 @@
-// Public frontend configuration only. Safe to expose in a browser.
+// Public frontend configuration only. Safe to expose in browser source.
+// Set apiBaseUrl to the deployed NestJS API origin before enabling live auth.
 window.EXPENSEDESK_AUTH_CONFIG = Object.freeze({
   apiBaseUrl: "",
   endpoints: Object.freeze({
@@ -8,6 +9,7 @@ window.EXPENSEDESK_AUTH_CONFIG = Object.freeze({
     logout: "/api/v1/auth/logout",
     currentUser: "/api/v1/auth/me",
     verifyEmail: "/api/v1/auth/verify-email",
+    resendVerification: "/api/v1/auth/resend-verification",
     forgotPassword: "/api/v1/auth/forgot-password",
     resetPassword: "/api/v1/auth/reset-password"
   })
