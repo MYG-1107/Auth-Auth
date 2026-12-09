@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101b2c">
   <title>Reset your ExpenseDesk password | ExpenseDesk</title>
-  <meta name="description" content="Request a password reset for your ExpenseDesk account. Email delivery will be connected through the backend.">
+  <meta name="description" content="Request a password reset for your ExpenseDesk account.">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://myg-1107.github.io/Auth-Auth/forgot-password/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Reset your ExpenseDesk password | ExpenseDesk">
-  <meta property="og:description" content="Request a password reset for your ExpenseDesk account. Email delivery will be connected through the backend.">
+  <meta property="og:description" content="Request a password reset for your ExpenseDesk account.">
   <meta property="og:url" content="https://myg-1107.github.io/Auth-Auth/forgot-password/">
   <meta property="og:image" content="https://myg-1107.github.io/Auth-Auth/assets/og-expensedesk.svg">
   <meta property="og:image:width" content="1200">
@@ -46,17 +46,16 @@
     <section class="auth-card">
       <div class="auth-eyebrow">ACCOUNT RECOVERY</div>
       <h1>Forgot your password?</h1>
-      <p class="auth-subtitle">Enter the email address associated with your account. The reset email flow will work once the backend is connected.</p>
+      <p class="auth-subtitle">Enter your account email address. If the account can be recovered, we will send a one-time reset link.</p>
       <form class="auth-form" data-auth-form="forgot">
-      <div class="field"><label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email" placeholder="you@company.com" required></div>
-      <button class="auth-submit" type="submit">Request reset link <span>→</span></button>
-    </form>
-      
+        <div class="field"><label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email" placeholder="you@company.com" required maxlength="254"></div>
+        <button class="auth-submit" type="submit">Request reset link <span>→</span></button>
+      </form>
       <div class="auth-alert" data-auth-alert aria-live="polite"></div>
       <a class="back-link" href="../">← Back to ExpenseDesk home</a>
-      <p class="auth-small-print">Student project preview. Authentication and email delivery are not connected yet.</p>
+      <p class="auth-small-print">For account security, the response will not disclose whether an email address is registered.</p>
     </section>
   </main>
-  <footer class="auth-footer">© <span data-year></span> ExpenseDesk · Static prototype</footer>
+  <footer class="auth-footer">© <span data-year></span> ExpenseDesk</footer>
 </body>
 </html>
