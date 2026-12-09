@@ -98,6 +98,8 @@
       try {
         const result = await apiRequest(endpoint, payload);
         if (action === "login") {
+          // Remove any old demo flag before entering the authenticated dashboard.
+          try { sessionStorage.removeItem("expensedesk-demo-session"); } catch (error) { /* ignore */ }
           window.location.assign(new URL("../dashboard/", window.location.href).toString());
           return;
         }
