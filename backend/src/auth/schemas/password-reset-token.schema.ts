@@ -19,5 +19,3 @@ export class PasswordResetToken {
 }
 
 export const PasswordResetTokenSchema = SchemaFactory.createForClass(PasswordResetToken);
-PasswordResetTokenSchema.index({ tokenHash: 1 }, { unique: true });
-PasswordResetTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
