@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101828">
+  <meta name="description" content="Review expense activity, track claims and follow approval progress in the ExpenseDesk dashboard.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://myg-1107.github.io/Auth-Auth/dashboard/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Expense Dashboard | ExpenseDesk">
+  <meta property="og:description" content="A role-aware expense workspace for employee claims, manager approvals and finance visibility.">
+  <meta property="og:url" content="https://myg-1107.github.io/Auth-Auth/dashboard/">
+  <meta property="og:image" content="https://myg-1107.github.io/Auth-Auth/assets/og-expensedesk.svg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>Expense Dashboard | ExpenseDesk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="../approval.css">
+  <link rel="stylesheet" href="../app-shell.css">
+  <link rel="stylesheet" href="../expense-form.css">
+  <link rel="stylesheet" href="../finance-dashboard.css">
+  <script>document.documentElement.classList.add('js');</script>
+  <script src="../auth-config.js" defer></script>
+  <script src="../auth-guard.js" defer></script>
+  <script src="../script.js" defer></script>
+</head>
+<body class="finance-dashboard-active" data-protected="true">
+  <noscript><div class="noscript-auth-note">JavaScript is required to use the ExpenseDesk dashboard.</div></noscript>
+  <div class="prototype-banner"><span class="banner-dot"></span>EXPENSE WORKSPACE<span class="banner-divider">·</span>Connected to backend API for employee claims, approvals &amp; receipts.</div>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <a class="brand-link" href="#overview" aria-label="TechNova Solutions home" data-view="overview">
+          <span class="brand-mark" aria-hidden="true">TN</span>
+          <span class="brand-copy"><strong>TechNova</strong><small>Solutions Ltd</small></span>
+        </a>
+        <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Collapse sidebar" title="Collapse sidebar">‹</button>
+      </div>
+      <nav class="sidebar-nav" aria-label="Main navigation">
+        <button class="nav-link active" data-view="overview" type="button"><span class="nav-icon">▦</span><span class="nav-text">Dashboard</span></button>
+        <button class="nav-link" data-coming-soon="Allocations" type="button"><span class="nav-icon">▣</span><span class="nav-text">Allocations</span></button>
+        <button class="nav-link" data-coming-soon="Projects" type="button"><span class="nav-icon">▧</span><span class="nav-text">Projects</span></button>
+        <button class="nav-link" data-coming-soon="Clients" type="button"><span class="nav-icon">♧</span><span class="nav-text">Clients</span></button>
+        <div class="nav-group">
+          <button class="nav-link nav-group-toggle" type="button" data-submenu-toggle="invoices" aria-expanded="false"><span class="nav-icon">▤</span><span class="nav-text">Invoices</span><span class="nav-chevron">›</span></button>
+          <div class="nav-submenu" data-submenu="invoices" hidden><button class="nav-link nav-subitem" type="button" data-coming-soon="Invoices">All invoices</button></div>
+        </div>
+        <div class="nav-group">
+          <button class="nav-link nav-group-toggle" type="button" data-submenu-toggle="quotes" aria-expanded="false"><span class="nav-icon">▧</span><span class="nav-text">Quotes</span><span class="nav-chevron">›</span></button>
+          <div class="nav-submenu" data-submenu="quotes" hidden><button class="nav-link nav-subitem" type="button" data-coming-soon="Quotes">All quotes</button></div>
+        </div>
+        <div class="nav-group">
+          <button class="nav-link nav-group-toggle" type="button" data-submenu-toggle="receipts" aria-expanded="false"><span class="nav-icon">▧</span><span class="nav-text">Receipts</span><span class="nav-chevron">›</span></button>
+          <div class="nav-submenu" data-submenu="receipts" hidden><button class="nav-link nav-subitem" type="button" data-coming-soon="Receipts">All receipts</button></div>
+        </div>
+        <div class="nav-group is-current">
+          <button class="nav-link nav-group-toggle" type="button" data-submenu-toggle="expenses" aria-expanded="true"><span class="nav-icon">¤</span><span class="nav-text">Expenses</span><span class="nav-chevron">⌄</span></button>
+          <div class="nav-submenu" data-submenu="expenses">
+            <button class="nav-link nav-subitem" data-view="my-expenses" type="button"><span class="nav-icon">◦</span><span class="nav-text">My Expenses</span></button>
+            <button class="nav-link nav-subitem manager-only" data-view="approvals" type="button"><span class="nav-icon">✓</span><span class="nav-text">Expense Approvals</span><span class="nav-count" id="approval-count-badge">0</span></button>
+          </div>
+        </div>
+        <div class="nav-group">
+          <button class="nav-link nav-group-toggle" type="button" data-submenu-toggle="hr" aria-expanded="false"><span class="nav-icon">♙</span><span class="nav-text">HR</span><span class="nav-chevron">›</span></button>
+          <div class="nav-submenu" data-submenu="hr" hidden><button class="nav-link nav-subitem" type="button" data-coming-soon="HR">HR overview</button></div>
+        </div>
+        <div class="nav-group">
+          <button class="nav-link nav-group-toggle" type="button" data-submenu-toggle="leave" aria-expanded="false"><span class="nav-icon">◷</span><span class="nav-text">Leave Management</span><span class="nav-chevron">›</span></button>
+          <div class="nav-submenu" data-submenu="leave" hidden><button class="nav-link nav-subitem" type="button" data-coming-soon="Leave Management">Leave overview</button></div>
+        </div>
+        <div class="nav-group">
+          <button class="nav-link nav-group-toggle" type="button" data-submenu-toggle="master" aria-expanded="false"><span class="nav-icon">⚙</span><span class="nav-text">Master</span><span class="nav-chevron">›</span></button>
+          <div class="nav-submenu" data-submenu="master" hidden><button class="nav-link nav-subitem" type="button" data-coming-soon="Master">Master data</button></div>
+        </div>
+        <button class="nav-link" data-coming-soon="My Profile" type="button"><span class="nav-icon">♙</span><span class="nav-text">My Profile</span></button>
+      </nav>
+      <button class="sidebar-logout" type="button" aria-label="Log out" data-demo-logout>
+        <span aria-hidden="true">⇥</span><span class="nav-text">Log Out</span>
+      </button>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobile-menu" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>
+        <div class="breadcrumbs"><span>TechNova Solutions Ltd</span><b>/</b><strong id="breadcrumb-current">Dashboard</strong></div>
+        <div class="topbar-right">
+          <div class="account-menu-wrap">
+            <button class="account-button" id="account-menu-toggle" type="button" aria-expanded="false" aria-controls="account-menu-panel">Account <span aria-hidden="true">⌄</span></button>
+            <div class="account-menu-panel" id="account-menu-panel" hidden>
+              <div class="account-user">
+                <span class="top-avatar" id="sidebar-avatar" aria-hidden="true">EM</span>
+                <span><strong id="sidebar-user-name">Employee User</strong><small id="sidebar-user-role">Employee</small></span>
+              </div>
+              <label class="role-preview-label" for="role-select">Preview role</label>
+              <select id="role-select" class="role-select" aria-label="Preview the website as a role">
+                <option value="employee">Employee</option>
+                <option value="manager">Manager</option>
+                <option value="finance">Finance</option>
+                <option value="admin">Admin</option>
+              </select>
+              <button class="logout-button account-logout" type="button" data-demo-logout><span aria-hidden="true">⇥</span> Log Out</button>
+              <span id="topbar-avatar" hidden></span>
+            </div>
+          </div>
+          <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch theme"><span aria-hidden="true">☼</span></button>
+        </div>
+      </header>
+
+      <div class="content-wrap">
+        <section class="view-panel active" id="view-overview" data-panel="overview">
+          <div class="finance-dashboard">
+            <header class="finance-topnav">
+              <div class="finance-switcher-wrap">
+                <button class="finance-switcher" id="finance-switcher-toggle" type="button" aria-expanded="false" aria-controls="finance-switcher-menu">
+                  <span class="finance-grid-icon" aria-hidden="true">▦</span><span><small>Group</small><strong>Dashboard</strong></span><span aria-hidden="true">⌄</span>
+                </button>
+                <div class="finance-switcher-menu" id="finance-switcher-menu" hidden>
+                  <button type="button" data-go-view="overview">Dashboard</button>
+                  <button type="button" data-go-view="my-expenses">My expenses</button>
+                  <button class="manager-only" type="button" data-go-view="approvals">Expense approvals</button>
+                </div>
+              </div>
+              <a class="finance-brand" href="#overview" data-view="overview">ExpenseDesk</a>
+              <div class="finance-topnav-actions">
+                <label class="sr-only" for="finance-org-selector">Organization</label>
+                <select id="finance-org-selector" aria-label="Organization">
+                  <option value="">Loading organization…</option>
+                </select>
+                <button class="finance-icon-button" id="finance-notifications" type="button" aria-label="Notifications">♧</button>
+                <button class="finance-avatar" id="finance-avatar" type="button" aria-label="Account">EM</button>
+              </div>
+            </header>
+
+            <section class="finance-analytics" aria-label="Expense analytics">
+              <article class="finance-analytics-card finance-category-card">
+                <div class="finance-card-title">
+                  <div><h2>Top spending categories</h2><p id="finance-chart-caption">Expense totals by category</p></div>
+                  <label class="sr-only" for="finance-currency-selector">Chart currency</label>
+                  <select id="finance-currency-selector" class="finance-currency-selector" aria-label="Chart currency"><option value="INR">INR</option></select>
+                </div>
+                <div id="finance-category-bars" class="finance-category-bars" aria-live="polite">
+                  <span class="finance-skeleton finance-bar-skeleton"></span>
+                  <span class="finance-skeleton finance-bar-skeleton"></span>
+                  <span class="finance-skeleton finance-bar-skeleton"></span>
+                </div>
+                <div id="finance-category-legend" class="finance-category-legend"></div>
+              </article>
+              <article class="finance-analytics-card finance-share-card">
+                <h2>Spend share</h2>
+                <p>Share by expense category</p>
+                <div class="finance-share-content">
+                  <div id="finance-spend-donut" class="finance-spend-donut" role="img" aria-label="Expense category share"></div>
+                  <div id="finance-share-legend" class="finance-share-legend">
+                    <span class="finance-skeleton finance-legend-skeleton"></span>
+                    <span class="finance-skeleton finance-legend-skeleton"></span>
+                    <span class="finance-skeleton finance-legend-skeleton"></span>
+                  </div>
+                </div>
+              </article>
+              <article class="finance-analytics-card finance-applications-card">
+                <h2>Applications</h2>
+                <p>Shortcuts for your finance workflow</p>
+                <div class="finance-applications">
+                  <button type="button" id="finance-employees-action">
+                    <span class="finance-app-icon finance-app-people" aria-hidden="true">♙</span>
+                    <strong>Employees</strong><small>View team spend</small>
+                  </button>
+                  <button type="button" id="finance-export-action">
+                    <span class="finance-app-icon finance-app-export" aria-hidden="true">↧</span>
+                    <strong>Exports</strong><small>Download ledger</small>
+                  </button>
+                </div>
+              </article>
+            </section>
+
+            <section class="finance-ledger-card" aria-labelledby="finance-ledger-title">
+              <header class="finance-ledger-heading">
+                <div><span class="finance-ledger-kicker">FINANCE WORKSPACE</span><h1 id="finance-ledger-title">Group entities</h1></div>
+                <div class="finance-ledger-tools">
+                  <span id="finance-ledger-summary">Loading expenses…</span>
+                  <button class="finance-search-toggle" id="finance-search-toggle" type="button" aria-label="Search entities and expenses" aria-expanded="false">⌕</button>
+                  <input class="finance-search-input" id="finance-search-input" type="search" placeholder="Search entities or expenses" aria-label="Search entities or expenses" hidden>
+                </div>
+              </header>
+              <div class="finance-ledger-scroll">
+                <table class="finance-ledger-table">
+                  <thead><tr>
+                    <th>Entity / Employee / Expense</th><th>Funds / Limit</th><th>Coverage / Approval</th>
+                    <th>Due expenses / Amount</th><th>Subscriptions / Other spend</th>
+                    <th>Pending</th><th>To verify</th><th>Paid / processed</th>
+                  </tr></thead>
+                  <tbody id="finance-ledger-body">
+                    <tr class="finance-loading-row"><td colspan="8"><span class="finance-skeleton finance-row-skeleton"></span><span class="finance-skeleton finance-row-skeleton"></span><span class="finance-skeleton finance-row-skeleton"></span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="finance-data-note" id="finance-data-note">Budgets, subscriptions, and team assignments are not configured in the current expense data model.</p>
+            </section>
+          </div>
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow">EXPENSE WORKSPACE <span class="eyebrow-line"></span> NORTHSTAR STUDIO</div>
+              <h1 id="greeting">Good morning <span class="wave">✦</span></h1>
+              <p class="page-subtitle" id="overview-subtitle">Here’s what’s happening with your expenses.</p>
+            </div>
+            <button class="button button-primary" type="button" data-open-expense><span class="plus">＋</span> Submit an expense</button>
+          </div>
+          <div class="role-context" id="role-context"><span class="role-context-icon">i</span><span><strong>Employee view</strong> — submit, edit, track, and view receipts for your own expense claims.</span></div>
+
+          <div class="stats-grid">
+            <article class="stat-card"><div class="stat-top"><span class="stat-title">MY SUBMISSIONS</span><span class="stat-icon icon-slate">¤</span></div><div class="stat-value" id="stat-total-submissions">00</div><div class="stat-foot"><span class="neutral-pill">All time</span><span class="stat-detail">Your claims</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span class="stat-title">AWAITING REVIEW</span><span class="stat-icon icon-amber">◎</span></div><div class="stat-value" id="stat-pending-count">00</div><div class="stat-foot"><span class="amber-pill">Pending</span><span class="stat-detail">Under review</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span class="stat-title">APPROVED TOTAL</span><span class="stat-icon icon-green">✓</span></div><div class="stat-value" id="stat-approved-amount">0.00</div><div class="stat-foot"><span class="green-pill">Approved</span><span class="stat-detail">Approved claims</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span class="stat-title">NEEDS ATTENTION</span><span class="stat-icon icon-purple">!</span></div><div class="stat-value" id="stat-action-needed">00</div><div class="stat-foot"><span class="purple-pill">Draft / Changes</span><span class="stat-detail">Editable claims</span></div></article>
+          </div>
+
+          <article class="card table-card">
+            <div class="card-heading table-heading">
+              <div><div class="card-kicker">LATEST ACTIVITY</div><h2>Recent expenses</h2><p>Your latest submitted and draft claims from MongoDB.</p></div>
+              <button class="text-button" type="button" data-go-view="my-expenses">View my expenses <span>→</span></button>
+            </div>
+            <div class="table-scroll">
+              <table id="overview-expenses-table">
+                <thead><tr><th>EXPENSE</th><th>CATEGORY</th><th>DATE</th><th>AMOUNT</th><th>STATUS</th><th>ACTIONS</th></tr></thead>
+                <tbody id="overview-expenses-tbody">
+                  <tr><td colspan="6">Loading your expenses...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <section class="view-panel" id="view-my-expenses" data-panel="my-expenses">
+          <div class="page-heading">
+            <div><div class="eyebrow">EMPLOYEE WORKSPACE</div><h1>My expenses</h1><p class="page-subtitle">Create a claim, attach a receipt, and resubmit items that need changes.</p></div>
+            <button class="button button-primary" type="button" data-open-expense><span class="plus">＋</span> Submit an expense</button>
+          </div>
+          <div class="role-context"><span class="role-context-icon">i</span><span>Showing expense claims belonging to your signed-in account.</span></div>
+
+          <div class="stats-grid compact-stats">
+            <article class="stat-card"><div class="stat-top"><span class="stat-title">TOTAL CLAIMS</span><span class="stat-icon icon-slate">¤</span></div><div class="stat-value" id="my-stat-total">00</div><div class="stat-foot"><span class="stat-detail">Your records</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span class="stat-title">PENDING</span><span class="stat-icon icon-amber">◎</span></div><div class="stat-value" id="my-stat-pending">00</div><div class="stat-foot"><span class="stat-detail">Waiting for review</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span class="stat-title">APPROVED</span><span class="stat-icon icon-green">✓</span></div><div class="stat-value" id="my-stat-approved">00</div><div class="stat-foot"><span class="stat-detail">Approved claims</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span class="stat-title">NEEDS CHANGES / DRAFT</span><span class="stat-icon icon-purple">!</span></div><div class="stat-value" id="my-stat-changes">00</div><div class="stat-foot"><span class="stat-detail">Editable claims</span></div></article>
+          </div>
+
+          <article class="card table-card">
+            <div class="card-heading table-heading">
+              <div><div class="card-kicker">CLAIM HISTORY</div><h2>All my submissions</h2><p>Click an expense or action button to inspect comments, view receipt, or edit &amp; resubmit.</p></div>
+              <div class="table-tools">
+                <input class="search-input" id="my-expenses-search" placeholder="Search expenses or purpose" aria-label="Search my expenses">
+                <select class="filter-select" id="my-expenses-status-filter" aria-label="Filter by status">
+                  <option value="all">All statuses</option>
+                  <option value="draft">Draft</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                  <option value="changes_requested">Needs changes</option>
+                  <option value="correction_requested">Correction requested</option>
+                </select>
+                <select class="filter-select" id="my-expenses-category-filter" aria-label="Filter by category">
+                  <option value="all">All categories</option>
+                  <option value="Travel">Travel</option>
+                  <option value="Food">Food</option>
+                  <option value="Business">Business</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table id="my-expenses-table">
+                <thead><tr><th>EXPENSE</th><th>CATEGORY</th><th>DATE</th><th>AMOUNT</th><th>STATUS</th><th>ACTIONS</th></tr></thead>
+                <tbody id="my-expenses-tbody">
+                  <tr><td colspan="6">Loading your expenses...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <section class="view-panel" id="view-approvals" data-panel="approvals">
+          <article class="card table-card approval-card">
+            <div class="card-heading approval-card-heading">
+              <h1>Expense Approvals</h1>
+              <div class="approval-card-tools">
+                <div class="approval-limit-inline"><span>Your approval limit</span><strong id="manager-approval-limit">Loading limit…</strong></div>
+                <button class="button button-secondary" type="button" id="refresh-approvals" aria-label="Refresh assigned expenses">↻</button>
+              </div>
+            </div>
+            <div class="approval-table-toolbar">
+              <div class="approval-tabs" role="tablist" aria-label="Approval views">
+                <button class="approval-tab active" data-view="approvals" type="button" role="tab" aria-selected="true">Pending approvals</button>
+                <button class="approval-tab manager-only" data-view="approval-history" type="button" role="tab" aria-selected="false">Approval History</button>
+              </div>
+              <span class="approval-assignment-note">Assigned to you</span>
+            </div>
+            <div class="table-scroll">
+              <table class="approval-table">
+                <thead><tr><th>Expense #</th><th>Requested By</th><th>Date</th><th>Vendor</th><th>Category</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="approval-queue-body"><tr><td colspan="8">Loading assigned expenses…</td></tr></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <section class="view-panel" id="view-approval-history" data-panel="approval-history">
+          <article class="card table-card approval-card">
+            <div class="card-heading approval-card-heading">
+              <h1>Expense Approvals</h1>
+              <div class="approval-card-tools">
+                <div class="approval-limit-inline"><span>Your approval limit</span><strong id="manager-history-limit">—</strong></div>
+              </div>
+            </div>
+            <div class="approval-table-toolbar">
+              <div class="approval-tabs" role="tablist" aria-label="Approval views">
+                <button class="approval-tab" data-view="approvals" type="button" role="tab" aria-selected="false">Pending approvals</button>
+                <button class="approval-tab manager-only active" data-view="approval-history" type="button" role="tab" aria-selected="true">Approval History</button>
+              </div>
+              <select class="filter-select" id="approval-history-filter" aria-label="Filter approval history">
+                <option value="all">All decisions</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+                <option value="correction_requested">Correction requested</option>
+                <option value="escalated">Escalated</option>
+              </select>
+            </div>
+            <div class="table-scroll">
+              <table class="approval-table approval-history-table">
+                <thead><tr><th>Expense #</th><th>Requested By</th><th>Vendor</th><th>Decision</th><th>Reason / Note</th><th>Date</th></tr></thead>
+                <tbody id="approval-history-body"><tr><td colspan="6">Loading your history…</td></tr></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <section class="view-panel" id="view-all-expenses" data-panel="all-expenses">
+          <div class="page-heading"><div><div class="eyebrow">FINANCE WORKSPACE</div><h1>All expenses</h1><p class="page-subtitle">Organization-wide visibility across employee expense claims.</p></div><span class="header-chip"><i></i> Finance preview</span></div>
+        </section>
+
+        <section class="view-panel" id="view-access" data-panel="access">
+          <div class="page-heading"><div><div class="eyebrow">SECURITY &amp; GOVERNANCE</div><h1>Roles &amp; access</h1><p class="page-subtitle">A clear access model: the right people, with the right permissions.</p></div><span class="header-chip"><i></i> Policy preview</span></div>
+          <div class="security-hero"><div class="security-hero-icon">◇</div><div><div class="card-kicker">SECURITY PRINCIPLE</div><h2>Authentication identifies the person.<br>Authorization controls what they can do.</h2><p>Every expense and receipt request validates session authentication and resource ownership on the server.</p></div></div>
+        </section>
+
+        <footer class="app-footer"><span>ExpenseDesk <b>·</b> Expense Approval System</span><span><i></i> Employee Module Connected</span></footer>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop expense-compose-backdrop" id="expense-modal" hidden>
+    <section class="expense-compose" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <form id="expense-form" class="expense-compose-form" enctype="multipart/form-data">
+        <input type="hidden" id="expense-edit-id" name="editId" value="">
+        <input type="hidden" id="expense-type" name="expenseType" value="reimbursable">
+        <input type="hidden" id="expense-supplier-id" value="">
+        <header class="expense-compose-header">
+          <div class="expense-title-group">
+            <h2 id="modal-title">Create expense</h2>
+            <span class="expense-live-status" aria-live="polite"><i></i><span id="expense-status-label">Editing</span></span>
+          </div>
+          <button class="expense-close-button" type="button" data-close-expense aria-label="Close expense form"><span>×</span><small>Close</small></button>
+        </header>
+        <div id="expense-correction-banner" class="expense-correction-banner" hidden>
+          <span aria-hidden="true">!</span><p><strong>Changes requested</strong><br><span id="expense-correction-note"></span></p>
+        </div>
+        <div class="expense-compose-content">
+          <aside class="expense-receipt-pane">
+            <div class="expense-upload-label">RECEIPT / INVOICE</div>
+            <div class="expense-dropzone" id="receipt-dropzone" role="button" tabindex="0" aria-label="Choose a receipt or drag a file here">
+              <span class="expense-upload-icon" aria-hidden="true">⇧</span>
+              <span>Drag here or <button type="button" id="receipt-browse-button">search your files</button></span>
+              <small>JPG, PNG, WEBP or PDF · up to 10 MB</small>
+            </div>
+            <input id="expense-receipt" name="receipt" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" hidden>
+            <p class="expense-file-message" id="expense-file-message" role="status">Receipt preview appears here after you add a file.</p>
+            <div class="expense-receipt-preview">
+              <div id="receipt-preview-empty" class="receipt-preview-empty"><span aria-hidden="true">▧</span><strong>Receipt preview</strong><small>Upload a receipt or invoice to preview it.</small></div>
+              <div id="receipt-preview-stage" class="receipt-preview-stage" hidden>
+                <img id="expense-receipt-image" alt="Expense receipt preview" hidden>
+                <iframe id="expense-receipt-pdf" title="Expense receipt PDF preview" hidden></iframe>
+              </div>
+            </div>
+            <div class="receipt-preview-controls">
+              <button type="button" id="receipt-replace-button" disabled>Replace</button>
+              <span><button type="button" id="receipt-zoom-out" aria-label="Zoom out" disabled>−</button><button type="button" id="receipt-zoom-in" aria-label="Zoom in" disabled>＋</button></span>
+              <button type="button" id="receipt-remove-button" disabled>Remove</button>
+            </div>
+          </aside>
+          <main class="expense-details-pane">
+            <section class="expense-form-section">
+              <div class="expense-section-heading"><h3>General details</h3><span>Required fields are marked *</span></div>
+              <div class="expense-form-grid">
+                <div class="expense-field">
+                  <label for="expense-reference">Reference</label>
+                  <input id="expense-reference" name="reference" maxlength="200" placeholder="Invoice or receipt number">
+                </div>
+                <div class="expense-field">
+                  <label for="expense-title">Expense title *</label>
+                  <input id="expense-title" name="title" required maxlength="140" placeholder="e.g. Client visit to Hyderabad">
+                </div>
+                <div class="expense-field">
+                  <label for="expense-purpose">Business purpose *</label>
+                  <input id="expense-purpose" name="businessPurpose" required maxlength="500" placeholder="Why was this expense needed?">
+                </div>
+                <div class="expense-field expense-field-wide">
+                  <label for="expense-description">Description</label>
+                  <textarea id="expense-description" name="description" maxlength="1000" rows="3" placeholder="Add context about this expense"></textarea>
+                </div>
+              </div>
+            </section>
+            <hr class="expense-section-divider">
+            <section class="expense-form-section">
+              <div class="expense-section-heading"><h3>Categorization</h3></div>
+              <div class="expense-form-grid">
+                <div class="expense-field">
+                  <label for="expense-category">Expense category *</label>
+                  <select id="expense-category" name="category" required>
+                    <option value="">Select a category</option>
+                    <option value="Travel">Travel</option>
+                    <option value="Food">Food</option>
+                    <option value="Business">Business</option>
+                  </select>
+                </div>
+                <div class="expense-field">
+                  <label for="expense-vendor">Supplier</label>
+                  <input id="expense-vendor" name="vendor" list="supplier-options" maxlength="200" placeholder="Select or enter a supplier">
+                  <datalist id="supplier-options"></datalist>
+                </div>
+                <div class="expense-field">
+                  <label for="expense-quote">Quote <span>(optional)</span></label>
+                  <input id="expense-quote" name="quoteId" list="quote-options" maxlength="100" placeholder="Select or enter a quote reference">
+                  <datalist id="quote-options"></datalist>
+                </div>
+                <div class="expense-field">
+                  <label for="expense-project">Project <span>(optional)</span></label>
+                  <input id="expense-project" name="projectId" list="project-options" maxlength="100" placeholder="Select or enter a project reference">
+                  <datalist id="project-options"></datalist>
+                </div>
+              </div>
+            </section>
+            <section class="expense-custom-fields-card">
+              <span class="expense-info-icon" aria-hidden="true">i</span>
+              <div><p>Do you want to include more fields? Add as many as you want to this section.</p><div id="expense-custom-fields-list" class="expense-custom-fields-list"></div><button type="button" id="add-custom-field-button" class="expense-link-button">Create custom field</button></div>
+            </section>
+            <section class="expense-form-section expense-amount-section">
+              <div class="expense-section-heading"><h3>Amount &amp; date</h3></div>
+              <div class="expense-form-grid">
+                <div class="expense-field">
+                  <label for="expense-amount">Amount *</label>
+                  <input id="expense-amount" name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00">
+                </div>
+                <div class="expense-field">
+                  <label for="expense-currency">Currency *</label>
+                  <input id="expense-currency" name="currency" maxlength="6" value="INR" required placeholder="INR">
+                </div>
+                <div class="expense-field">
+                  <label for="expense-date">Expense date *</label>
+                  <input id="expense-date" name="expenseDate" type="date" required>
+                </div>
+              </div>
+            </section>
+          </main>
+        </div>
+        <footer class="expense-compose-footer">
+          <p id="expense-form-error" role="alert" hidden></p>
+          <div><button class="button button-secondary" type="button" data-close-expense>Close</button><button class="button button-secondary" type="button" id="save-draft-button">Save Draft</button><button class="button button-primary" type="submit" id="submit-expense-button"><span id="submit-expense-label">Submit Expense</span><span aria-hidden="true">→</span></button></div>
+        </footer>
+      </form>
+    </section>
+  </div>
+
+  <!-- Expense Details, Manager Comments & Receipt Modal -->
+  <div class="modal-backdrop" id="expense-detail-modal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title">
+      <div class="modal-header">
+        <div>
+          <div class="card-kicker">CLAIM DETAILS</div>
+          <h2 id="detail-modal-title">Expense details</h2>
+          <p id="detail-modal-subtitle"></p>
+        </div>
+        <button class="modal-close" type="button" id="close-detail-modal" aria-label="Close details dialog">×</button>
+      </div>
+      <div id="detail-modal-body" class="detail-body"></div>
+      <div class="modal-actions">
+        <button class="button button-secondary" type="button" id="detail-view-receipt-btn" hidden>View receipt</button>
+        <button class="button button-primary" type="button" id="detail-edit-resubmit-btn" hidden>Edit &amp; resubmit</button>
+        <button class="button button-secondary" type="button" id="detail-close-btn">Close</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="approval-inspector-modal" hidden>
+    <section class="modal approval-modal" role="dialog" aria-modal="true" aria-labelledby="approval-inspector-title">
+      <div class="modal-header">
+        <div><div class="card-kicker">EXPENSE INSPECTOR</div><h2 id="approval-inspector-title">Expense details</h2><p id="approval-inspector-subtitle"></p></div>
+        <button class="modal-close" type="button" data-close-approval-inspector aria-label="Close expense inspector">×</button>
+      </div>
+      <div class="approval-inspector-grid">
+        <section class="approval-info-panel"><h3>Request details</h3><div id="approval-inspector-info"></div></section>
+        <section class="approval-receipt-panel"><h3>Receipt / invoice</h3><p id="approval-no-receipt">No receipt attached.</p><img id="approval-receipt-image" alt="Expense receipt preview" hidden><iframe id="approval-receipt-pdf" title="Expense receipt PDF preview" hidden></iframe><a id="approval-open-receipt" class="text-button" target="_blank" rel="noopener noreferrer" hidden>Open receipt in a new tab</a></section>
+      </div>
+      <section class="approval-timeline-panel"><h3>Approval timeline</h3><ol id="approval-inspector-timeline" class="approval-timeline"></ol></section>
+      <div class="approval-inspector-actions" id="approval-inspector-actions"></div>
+      <div class="modal-actions"><button class="button button-secondary" type="button" data-close-approval-inspector>Close</button></div>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="approval-action-modal" hidden>
+    <section class="modal approval-action-modal" role="dialog" aria-modal="true" aria-labelledby="approval-action-title">
+      <div class="modal-header"><div><div class="card-kicker" id="approval-action-kicker">EXPENSE DECISION</div><h2 id="approval-action-title">Review expense</h2><p id="approval-action-description"></p></div><button class="modal-close" type="button" data-close-approval-action aria-label="Close decision dialog">×</button></div>
+      <form id="approval-action-form">
+        <label id="approval-action-note-label" for="approval-action-note">Note</label>
+        <textarea id="approval-action-note" maxlength="1000" rows="4"></textarea>
+        <p id="approval-action-error" class="approval-action-error" role="alert" hidden></p>
+        <div class="modal-actions"><button class="button button-secondary" type="button" data-close-approval-action>Cancel</button><button class="button button-primary" type="submit" id="approval-action-submit">Confirm</button></div>
+      </form>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

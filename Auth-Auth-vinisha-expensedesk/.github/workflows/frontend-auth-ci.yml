@@ -1,0 +1,55 @@
+name: Frontend Auth CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "auth.js"
+      - "auth-config.js"
+      - "auth.css"
+      - "signup/**"
+      - ".github/workflows/frontend-auth-ci.yml"
+  pull_request:
+    paths:
+      - "auth.js"
+      - "auth-config.js"
+      - "auth.css"
+      - "signup/**"
+      - ".github/workflows/frontend-auth-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check auth.js
+          node --check auth-config.js
+
+      - name: Check signup form wiring
+        run: |
+          node --input-type=commonjs -e "
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const html = fs.readFileSync('signup/index.html', 'utf8');
+          const js = fs.readFileSync('auth.js', 'utf8');
+          assert.match(html, /data-auth-form=\"signup\"[^>]*novalidate/);
+          assert.match(html, /button class=\"auth-submit\" type=\"submit\"/);
+          assert.match(html, /name=\"termsAccepted\" type=\"checkbox\"/);
+          assert.match(js, /form\.addEventListener\(\"submit\"/);
+          assert.match(js, /validateForm\(form, action\)/);
+          assert.match(js, /submitButton\.disabled = true/);
+          assert.match(js, /submitButton\.disabled = false/);
+          console.log('Signup form wiring checks passed.');
+          "
