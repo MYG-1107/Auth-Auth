@@ -1,5 +1,5 @@
 // Public frontend configuration only. Safe to expose in browser source.
-// Set apiBaseUrl to the deployed NestJS API origin before enabling live auth.
+// Public origin of the deployed NestJS authentication API.
 window.EXPENSEDESK_AUTH_CONFIG = Object.freeze({
   apiBaseUrl: "https://expensedesk-auth-api-ddsb.onrender.com",
   endpoints: Object.freeze({
