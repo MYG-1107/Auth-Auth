@@ -1,6 +1,6 @@
 # Resend email integration and Render deployment
 
-The repository now contains a NestJS backend under `backend/` that sends transactional emails through the official Resend Node.js SDK. The static frontend calls the backend's public API.
+The repository contains a NestJS backend under `backend/` that sends transactional emails through the official Resend Node.js SDK. The static frontend calls the backend's public API.
 
 ## 1. Resend dashboard setup
 
@@ -16,24 +16,25 @@ Do not use `onboarding@resend.dev` as a production sender. Resend's test sender 
 
 ## 2. Render deployment
 
-A root-level `render.yaml` Blueprint is included. PR #3 is currently open, so the Blueprint initially points to `feature/resend-auth-backend`. This allows a first test deployment without deploying incomplete code from `main`. After the PR is merged, switch the Blueprint/service source branch to `main`.
+The root-level `render.yaml` Blueprint tracks `main`. PR [#3](https://github.com/MYG-1107/Auth-Auth/pull/3), which merged the NestJS authentication backend, was merged into `main` on December 9, 2026. The former `feature/resend-auth-backend` branch is no longer the deployment source.
 
 1. Open [Render Dashboard](https://dashboard.render.com/).
-2. Connect the GitHub account that can access `MYG-1107/Auth-Auth`.
-3. Select **New → Blueprint** and choose this repository's `feature/resend-auth-backend` branch.
-4. Render reads `render.yaml` and proposes a Web Service named `expensedesk-auth-api` in Singapore. It uses `backend/` as root directory.
-5. Review the free plan selection. This is for testing only: Render's free services spin down after 15 minutes of inactivity and the next request may take about one minute to wake.
-6. When prompted for the variables marked `sync: false`, enter these directly in Render:
+2. Open the existing ExpenseDesk authentication Web Service. The PR deployment notes identify the provisioned service as `expensedesk-auth-api-ddsb`; verify the exact service URL in the dashboard.
+3. Confirm the connected repository is `MYG-1107/Auth-Auth` and the deploy branch is `main`.
+4. Confirm the service uses `backend/` as its root directory, the build command `npm install --no-audit --no-fund && npm run build`, the start command `npm start`, and health check path `/api/v1/health`.
+5. In the Render Environment page, set the following values directly. Never commit them to Git:
    - `MONGODB_URI`: MongoDB connection string.
-   - `RESEND_API_KEY`: Resend Sending Access key.
+   - `RESEND_API_KEY`: Resend Sending Access key restricted to the verified sending domain.
    - `RESEND_FROM_EMAIL`: verified sender, e.g. `ExpenseDesk <no-reply@auth.example.com>`.
-7. Confirm the remaining Blueprint variables, including `FRONTEND_BASE_URL=https://myg-1107.github.io/Auth-Auth`, `FRONTEND_ALLOWED_ORIGINS=https://myg-1107.github.io`, `AUTH_COOKIE_SAME_SITE=none` and `AUTH_COOKIE_SECURE=true`.
-8. Create the Blueprint and follow the initial deployment logs.
-9. After a successful deployment, open `https://expensedesk-auth-api.onrender.com/api/v1/health`. A healthy response is JSON containing `"status":"ok"`; the endpoint also pings MongoDB.
-10. Copy the real Render URL from the service dashboard and set it as `apiBaseUrl` in the root `auth-config.js`.
-11. Push the frontend config update and run the full signup, verification, login, current-user, logout, forgot-password and reset-password tests.
+6. Confirm the remaining Blueprint variables, including `NODE_ENV=production`, `PORT=10000`, `FRONTEND_BASE_URL=https://myg-1107.github.io/Auth-Auth`, `FRONTEND_ALLOWED_ORIGINS=https://myg-1107.github.io`, `AUTH_COOKIE_SAME_SITE=none` and `AUTH_COOKIE_SECURE=true`.
+7. Save the environment and deploy. Follow the deployment logs and confirm the API starts without environment-validation or MongoDB connection errors.
+8. Open the health URL using the exact Render hostname. The current frontend `auth-config.js` points to `https://expensedesk-auth-api-ddsb.onrender.com`, so the configured check URL is `https://expensedesk-auth-api-ddsb.onrender.com/api/v1/health`. A healthy API returns HTTP 200 and `{"status":"ok","service":"expensedesk-auth-api"}`; the endpoint pings MongoDB and returns HTTP 503 when the database is unavailable.
+9. Test signup and email verification with a dedicated test mailbox. Test forgot-password and password reset as well. Check Resend's logs and the recipient mailbox; a successful build or a configured sender address does not prove real delivery.
+10. Test login, `GET /api/v1/auth/me`, refresh and logout in each supported browser.
 
-The expected service name generally produces `https://expensedesk-auth-api.onrender.com`, but use the exact URL shown by Render because names can be unavailable or changed.
+The PR #3 deployment notes recorded a successful Render build, but the service then failed startup because `MONGODB_URI`, `RESEND_API_KEY` and `RESEND_FROM_EMAIL` were missing at that time. The repository cannot read current Render environment settings, so confirm those values in the dashboard rather than assuming the earlier issue has been resolved.
+
+Render Free services spin down after 15 minutes without inbound traffic and the next request may take about one minute to wake.
 
 ### MongoDB network access
 
@@ -41,7 +42,9 @@ If using MongoDB Atlas, create a dedicated database user with only the permissio
 
 ### Cross-site GitHub Pages cookie limitation
 
-The current frontend is hosted at `myg-1107.github.io` and the API will be hosted at `*.onrender.com`. These are different sites. The Blueprint sets `SameSite=None; Secure` and exact credentialed CORS so browsers may send the HttpOnly session cookie cross-site. However, browsers or user privacy settings that block third-party cookies can still prevent the session from persisting. Test the browsers you need to support. For reliable production authentication, move the frontend to a custom domain with an API subdomain under the same registrable domain (for example, `app.example.com` and `api.example.com`) or put the API behind a same-origin reverse proxy.
+The current frontend is hosted at `myg-1107.github.io` and the API is hosted at `*.onrender.com`. These are different sites. The Blueprint sets `SameSite=None; Secure` and exact credentialed CORS so browsers may send the HttpOnly session cookie cross-site. However, browsers or user privacy settings that block third-party cookies can still prevent the session from persisting.
+
+Test the full login → page navigation/reload → `/auth/me` → refresh → logout flow under the normal privacy settings of each browser you intend to support. For reliable production authentication, move the frontend to a custom domain with an API subdomain under the same registrable domain (for example, `app.example.com` and `api.example.com`) or put the API behind a same-origin reverse proxy.
 
 ## 3. Local backend environment
 
@@ -84,7 +87,7 @@ All routes use the `/api/v1` prefix:
 
 ## 6. Frontend setup
 
-Set `apiBaseUrl` in the root `auth-config.js` to the deployed API origin. This URL is public. The Resend API key must never appear in HTML, CSS, browser JavaScript or the GitHub Pages repository.
+Set `apiBaseUrl` in the root `auth-config.js` to the deployed API origin. It is currently `https://expensedesk-auth-api-ddsb.onrender.com`; verify that against the Render dashboard before changing it. This URL is public. The Resend API key must never appear in HTML, CSS, browser JavaScript or the GitHub Pages repository.
 
 The frontend uses `credentials: 'include'` for session-cookie requests. The backend issues an HttpOnly cookie and returns a CSRF token from `GET /auth/me`; logout sends that token in the `X-CSRF-Token` header.
 
