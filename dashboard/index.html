@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101828">
-  <meta name="description" content="Review expense activity, track claims and follow approval progress in the ExpenseDesk dashboard. Static demonstration only.">
+  <meta name="description" content="Review expense activity, track claims and follow approval progress in the ExpenseDesk dashboard.">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://myg-1107.github.io/Auth-Auth/dashboard/">
   <meta property="og:type" content="website">
@@ -26,27 +26,27 @@
   <script src="../script.js" defer></script>
 </head>
 <body data-protected="true">
-  <noscript><div class="noscript-auth-note">JavaScript is required for this static preview. No real authentication is provided.</div></noscript>
-  <div class="prototype-banner"><span class="banner-dot"></span>STATIC PROTOTYPE<span class="banner-divider">·</span>Sample data only — no real sign-in, approval, or storage is active.</div>
+  <noscript><div class="noscript-auth-note">JavaScript is required to use the ExpenseDesk dashboard.</div></noscript>
+  <div class="prototype-banner"><span class="banner-dot"></span>EXPENSE WORKSPACE<span class="banner-divider">·</span>Connected to backend API for employee claims &amp; receipts.</div>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="#overview" aria-label="Expense Approval System home">
         <span class="brand-symbol" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><rect x="3" y="3" width="34" height="34" rx="11" fill="#DDF5E8"/><path d="M13 14.5h14M13 20h9M13 25.5h6" stroke="#176B4C" stroke-width="2" stroke-linecap="round"/><path d="m24 25 2.5 2.5 4-5" stroke="#176B4C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         <span class="brand-copy"><strong>Expense<span>Desk</span></strong><small>APPROVAL WORKSPACE</small></span>
       </a>
-      <div class="workspace-switch"><span class="workspace-icon">N</span><span class="workspace-copy"><strong>Northstar Studio</strong><small>Company workspace</small></span><span class="chevron">⌄</span></div>
+      <div class="workspace-switch"><span class="workspace-icon">N</span><span class="workspace-copy"><strong>Northstar Studio</strong><small>Company workspace</small></span><span class="chevron">⌃</span></div>
       <div class="nav-label">WORKSPACE</div>
       <nav class="side-nav" aria-label="Main navigation">
-        <button class="nav-link active" data-view="overview" type="button"><span class="nav-icon">▦</span>Overview</button>
-        <button class="nav-link" data-view="my-expenses" type="button"><span class="nav-icon">▤</span>My expenses</button>
-        <button class="nav-link manager-only" data-view="approvals" type="button"><span class="nav-icon">◷</span>Approvals <span class="nav-count">3</span></button>
-        <button class="nav-link finance-only" data-view="all-expenses" type="button"><span class="nav-icon">▥</span>All expenses</button>
+        <button class="nav-link active" data-view="overview" type="button"><span class="nav-icon">◈</span>Overview</button>
+        <button class="nav-link" data-view="my-expenses" type="button"><span class="nav-icon">¤</span>My expenses</button>
+        <button class="nav-link manager-only" data-view="approvals" type="button"><span class="nav-icon">◎</span>Approvals <span class="nav-count" id="approval-count-badge">3</span></button>
+        <button class="nav-link finance-only" data-view="all-expenses" type="button"><span class="nav-icon">⧩</span>All expenses</button>
       </nav>
       <div class="nav-label nav-label-spaced">ADMINISTRATION</div>
       <nav class="side-nav" aria-label="Administration navigation"><button class="nav-link" data-view="access" type="button"><span class="nav-icon">◇</span>Roles &amp; access</button></nav>
       <div class="sidebar-bottom">
-        <div class="security-note"><div class="security-note-icon">✳</div><strong>Security first</strong><p>Access should follow a person’s role and responsibility.</p><a href="#" data-open-access>Explore access model <span>↗</span></a></div>
-        <div class="sidebar-user"><div class="avatar avatar-purple">AM</div><div class="user-meta"><strong id="sidebar-user-name">Aisha Morgan</strong><small id="sidebar-user-role">Employee · Demo user</small></div><span class="user-menu">•••</span></div>
+        <div class="security-note"><div class="security-note-icon">✦</div><strong>Security first</strong><p>Access should follow a person’s role and responsibility.</p><a href="#" data-open-access>Explore access model <span>↗</span></a></div>
+        <div class="sidebar-user"><div class="avatar avatar-purple" id="sidebar-avatar">EM</div><div class="user-meta"><strong id="sidebar-user-name">Employee User</strong><small id="sidebar-user-role">Employee</small></div><span class="user-menu">•••</span></div>
       </div>
     </aside>
 
@@ -54,141 +54,201 @@
       <header class="topbar">
         <button class="mobile-menu" id="mobile-menu" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>
         <div class="breadcrumbs"><span>Northstar Studio</span><b>/</b><strong id="breadcrumb-current">Overview</strong></div>
-        <div class="topbar-right"><span class="demo-label"><i></i> DEMO MODE</span><label class="role-preview-label" for="role-select">Preview role</label><select id="role-select" class="role-select" aria-label="Preview the website as a role"><option value="employee">Employee</option><option value="manager">Manager</option><option value="finance">Finance</option></select><button class="logout-button" type="button" data-demo-logout>Sign out</button><button class="top-avatar" type="button" aria-label="Current demo user">AM</button></div>
+        <div class="topbar-right">
+          <span class="demo-label"><i></i> LIVE API</span>
+          <label class="role-preview-label" for="role-select">Preview role</label>
+          <select id="role-select" class="role-select" aria-label="Preview the website as a role">
+            <option value="employee">Employee</option>
+            <option value="manager">Manager</option>
+            <option value="finance">Finance</option>
+          </select>
+          <button class="logout-button" type="button" data-demo-logout>Sign out</button>
+          <button class="top-avatar" id="topbar-avatar" type="button" aria-label="Current user">EM</button>
+        </div>
       </header>
 
       <div class="content-wrap">
         <section class="view-panel active" id="view-overview" data-panel="overview">
-          <div class="page-heading"><div><div class="eyebrow">WEDNESDAY, 09 DECEMBER 2026 <span class="eyebrow-line"></span> NORTHSTAR STUDIO</div><h1 id="greeting">Good morning, Aisha <span class="wave">✳</span></h1><p class="page-subtitle" id="overview-subtitle">Here’s what’s happening with your expenses.</p></div><button class="button button-primary" type="button" data-open-expense><span class="plus">＋</span> Submit an expense</button></div>
-          <div class="role-context" id="role-context"><span class="role-context-icon">i</span><span><strong>Employee view</strong> — you can submit and track your own expense claims in this preview.</span></div>
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow">EXPENSE WORKSPACE <span class="eyebrow-line"></span> NORTHSTAR STUDIO</div>
+              <h1 id="greeting">Good morning <span class="wave">✦</span></h1>
+              <p class="page-subtitle" id="overview-subtitle">Here’s what’s happening with your expenses.</p>
+            </div>
+            <button class="button button-primary" type="button" data-open-expense><span class="plus">＋</span> Submit an expense</button>
+          </div>
+          <div class="role-context" id="role-context"><span class="role-context-icon">i</span><span><strong>Employee view</strong> — submit, edit, track, and view receipts for your own expense claims.</span></div>
+
           <div class="stats-grid">
-            <article class="stat-card"><div class="stat-top"><span class="stat-title">MY SUBMISSIONS</span><span class="stat-icon icon-slate">▤</span></div><div class="stat-value">08</div><div class="stat-foot"><span class="neutral-pill">This quarter</span><span class="stat-detail">All your claims</span></div></article>
-            <article class="stat-card"><div class="stat-top"><span class="stat-title">AWAITING REVIEW</span><span class="stat-icon icon-amber">◷</span></div><div class="stat-value">03</div><div class="stat-foot"><span class="amber-pill">In progress</span><span class="stat-detail">Across your claims</span></div></article>
-            <article class="stat-card"><div class="stat-top"><span class="stat-title">APPROVED THIS MONTH</span><span class="stat-icon icon-green">✓</span></div><div class="stat-value">₹24,800</div><div class="stat-foot"><span class="green-pill">Approved</span><span class="stat-detail">Sample amount</span></div></article>
-            <article class="stat-card"><div class="stat-top"><span class="stat-title">NEEDS ATTENTION</span><span class="stat-icon icon-purple">!</span></div><div class="stat-value">01</div><div class="stat-foot"><span class="purple-pill">Action needed</span><span class="stat-detail">Check your claims</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span class="stat-title">MY SUBMISSIONS</span><span class="stat-icon icon-slate">¤</span></div><div class="stat-value" id="stat-total-submissions">00</div><div class="stat-foot"><span class="neutral-pill">All time</span><span class="stat-detail">Your claims</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span class="stat-title">AWAITING REVIEW</span><span class="stat-icon icon-amber">◎</span></div><div class="stat-value" id="stat-pending-count">00</div><div class="stat-foot"><span class="amber-pill">Pending</span><span class="stat-detail">Under review</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span class="stat-title">APPROVED TOTAL</span><span class="stat-icon icon-green">✓</span></div><div class="stat-value" id="stat-approved-amount">0.00</div><div class="stat-foot"><span class="green-pill">Approved</span><span class="stat-detail">Approved claims</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span class="stat-title">NEEDS ATTENTION</span><span class="stat-icon icon-purple">!</span></div><div class="stat-value" id="stat-action-needed">00</div><div class="stat-foot"><span class="purple-pill">Draft / Changes</span><span class="stat-detail">Editable claims</span></div></article>
           </div>
-          <div class="dashboard-grid">
-            <article class="card spend-card"><div class="card-heading"><div><div class="card-kicker">YOUR ACTIVITY</div><h2>Expense overview</h2><p>Illustrative breakdown of submitted expenses.</p></div><button class="subtle-select" type="button" aria-label="Period shown">This quarter <span>⌄</span></button></div>
-              <div class="spend-total"><strong>₹48,650</strong><span>Sample submitted total</span></div>
-              <div class="bar-chart" aria-label="Illustrative expense totals by month"><div class="chart-y-labels"><span>₹30k</span><span>₹20k</span><span>₹10k</span><span>₹0</span></div><div class="chart-bars">
-                <div class="bar-column"><div class="bar-stack"><i style="height:42%"></i><i style="height:22%"></i></div><span>Oct</span></div>
-                <div class="bar-column"><div class="bar-stack"><i style="height:53%"></i><i style="height:30%"></i></div><span>Nov</span></div>
-                <div class="bar-column"><div class="bar-stack"><i style="height:63%"></i><i style="height:19%"></i></div><span>Dec</span></div>
-                <div class="bar-column"><div class="bar-stack bar-future"><i style="height:18%"></i></div><span>Jan</span></div>
-              </div></div>
-              <div class="chart-legend"><span><i class="legend-travel"></i>Travel</span><span><i class="legend-meals"></i>Meals &amp; food</span><span><i class="legend-other"></i>Other</span></div>
-            </article>
-            <article class="card process-card"><div class="card-heading"><div><div class="card-kicker">HOW IT WORKS</div><h2>One clear process</h2><p>Every request follows a defined approval path.</p></div><span class="process-spark">✳</span></div>
-              <div class="mini-process">
-                <div class="mini-step"><span class="mini-step-icon step-submit">↑</span><span><strong>Submit</strong><small>Employee adds a claim and receipt.</small></span><b>01</b></div><div class="mini-connector"></div>
-                <div class="mini-step"><span class="mini-step-icon step-review">◷</span><span><strong>Review</strong><small>Manager checks the request and limit.</small></span><b>02</b></div><div class="mini-connector"></div>
-                <div class="mini-step"><span class="mini-step-icon step-record">✓</span><span><strong>Record</strong><small>Finance has visibility of all expenses.</small></span><b>03</b></div>
-              </div>
-              <div class="process-foot"><span>↗</span> Above-limit requests need an authorized approver.</div>
-            </article>
-          </div>
-          <article class="card table-card"><div class="card-heading table-heading"><div><div class="card-kicker">LATEST ACTIVITY</div><h2>Recent expenses</h2><p>A quick look at your latest submissions.</p></div><button class="text-button" type="button" data-go-view="my-expenses">View my expenses <span>→</span></button></div>
-            <div class="table-scroll"><table><thead><tr><th>EXPENSE</th><th>CATEGORY</th><th>DATE</th><th>AMOUNT</th><th>STATUS</th></tr></thead><tbody>
-              <tr><td><div class="expense-name"><span class="expense-type travel">✈</span><span><strong>Client visit — Bengaluru</strong><small>EXP-2026-081</small></span></div></td><td>Travel</td><td>08 Dec 2026</td><td class="amount">₹8,400</td><td><span class="status status-pending">Pending review</span></td></tr>
-              <tr><td><div class="expense-name"><span class="expense-type food">♨</span><span><strong>Team lunch</strong><small>EXP-2026-076</small></span></div></td><td>Meals &amp; food</td><td>05 Dec 2026</td><td class="amount">₹2,150</td><td><span class="status status-approved">Approved</span></td></tr>
-              <tr><td><div class="expense-name"><span class="expense-type other">▣</span><span><strong>Design software</strong><small>EXP-2026-069</small></span></div></td><td>Software</td><td>02 Dec 2026</td><td class="amount">₹4,999</td><td><span class="status status-rejected">Needs changes</span></td></tr>
-            </tbody></table></div>
+
+          <article class="card table-card">
+            <div class="card-heading table-heading">
+              <div><div class="card-kicker">LATEST ACTIVITY</div><h2>Recent expenses</h2><p>Your latest submitted and draft claims from MongoDB.</p></div>
+              <button class="text-button" type="button" data-go-view="my-expenses">View my expenses <span>→</span></button>
+            </div>
+            <div class="table-scroll">
+              <table id="overview-expenses-table">
+                <thead><tr><th>EXPENSE</th><th>CATEGORY</th><th>DATE</th><th>AMOUNT</th><th>STATUS</th><th>ACTIONS</th></tr></thead>
+                <tbody id="overview-expenses-tbody">
+                  <tr><td colspan="6">Loading your expenses...</td></tr>
+                </tbody>
+              </table>
+            </div>
           </article>
         </section>
 
         <section class="view-panel" id="view-my-expenses" data-panel="my-expenses">
-          <div class="page-heading"><div><div class="eyebrow">EMPLOYEE WORKSPACE</div><h1>My expenses</h1><p class="page-subtitle">Create a claim and keep track of its review status.</p></div><button class="button button-primary" type="button" data-open-expense><span class="plus">＋</span> Submit an expense</button></div>
-          <div class="role-context"><span class="role-context-icon">i</span><span>Showing sample claims belonging to the current demo employee.</span></div>
-          <div class="stats-grid compact-stats">
-            <article class="stat-card"><div class="stat-top"><span class="stat-title">TOTAL CLAIMS</span><span class="stat-icon icon-slate">▤</span></div><div class="stat-value">08</div><div class="stat-foot"><span class="stat-detail">This quarter</span></div></article>
-            <article class="stat-card"><div class="stat-top"><span class="stat-title">PENDING</span><span class="stat-icon icon-amber">◷</span></div><div class="stat-value">03</div><div class="stat-foot"><span class="stat-detail">Waiting for review</span></div></article>
-            <article class="stat-card"><div class="stat-top"><span class="stat-title">APPROVED</span><span class="stat-icon icon-green">✓</span></div><div class="stat-value">04</div><div class="stat-foot"><span class="stat-detail">Ready for processing</span></div></article>
-            <article class="stat-card"><div class="stat-top"><span class="stat-title">NEEDS CHANGES</span><span class="stat-icon icon-purple">!</span></div><div class="stat-value">01</div><div class="stat-foot"><span class="stat-detail">Review the comment</span></div></article>
+          <div class="page-heading">
+            <div><div class="eyebrow">EMPLOYEE WORKSPACE</div><h1>My expenses</h1><p class="page-subtitle">Create a claim, attach a receipt, and resubmit items that need changes.</p></div>
+            <button class="button button-primary" type="button" data-open-expense><span class="plus">＋</span> Submit an expense</button>
           </div>
-          <article class="card table-card"><div class="card-heading table-heading"><div><div class="card-kicker">CLAIM HISTORY</div><h2>All my submissions</h2><p>Sample records for this static preview.</p></div><div class="table-tools"><input class="search-input" data-table-search="my-expenses-table" placeholder="Search expenses" aria-label="Search my expenses"><select class="filter-select" data-table-filter="my-expenses-table" aria-label="Filter by status"><option value="all">All statuses</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Needs changes</option></select></div></div>
-            <div class="table-scroll"><table id="my-expenses-table"><thead><tr><th>EXPENSE</th><th>CATEGORY</th><th>SUBMITTED</th><th>AMOUNT</th><th>STATUS</th></tr></thead><tbody>
-              <tr data-status="pending"><td><div class="expense-name"><span class="expense-type travel">✈</span><span><strong>Client visit — Bengaluru</strong><small>EXP-2026-081</small></span></div></td><td>Travel</td><td>08 Dec 2026</td><td class="amount">₹8,400</td><td><span class="status status-pending">Pending review</span></td></tr>
-              <tr data-status="approved"><td><div class="expense-name"><span class="expense-type food">♨</span><span><strong>Team lunch</strong><small>EXP-2026-076</small></span></div></td><td>Meals &amp; food</td><td>05 Dec 2026</td><td class="amount">₹2,150</td><td><span class="status status-approved">Approved</span></td></tr>
-              <tr data-status="rejected"><td><div class="expense-name"><span class="expense-type other">▣</span><span><strong>Design software</strong><small>EXP-2026-069</small></span></div></td><td>Software</td><td>02 Dec 2026</td><td class="amount">₹4,999</td><td><span class="status status-rejected">Needs changes</span></td></tr>
-              <tr data-status="approved"><td><div class="expense-name"><span class="expense-type travel">⌁</span><span><strong>Taxi to airport</strong><small>EXP-2026-061</small></span></div></td><td>Travel</td><td>27 Nov 2026</td><td class="amount">₹1,850</td><td><span class="status status-approved">Approved</span></td></tr>
-              <tr data-status="pending"><td><div class="expense-name"><span class="expense-type food">♨</span><span><strong>Customer meeting refreshments</strong><small>EXP-2026-058</small></span></div></td><td>Meals &amp; food</td><td>26 Nov 2026</td><td class="amount">₹1,250</td><td><span class="status status-pending">Pending review</span></td></tr>
-            </tbody></table></div>
+          <div class="role-context"><span class="role-context-icon">i</span><span>Showing expense claims belonging to your signed-in account.</span></div>
+
+          <div class="stats-grid compact-stats">
+            <article class="stat-card"><div class="stat-top"><span class="stat-title">TOTAL CLAIMS</span><span class="stat-icon icon-slate">¤</span></div><div class="stat-value" id="my-stat-total">00</div><div class="stat-foot"><span class="stat-detail">Your records</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span class="stat-title">PENDING</span><span class="stat-icon icon-amber">◎</span></div><div class="stat-value" id="my-stat-pending">00</div><div class="stat-foot"><span class="stat-detail">Waiting for review</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span class="stat-title">APPROVED</span><span class="stat-icon icon-green">✓</span></div><div class="stat-value" id="my-stat-approved">00</div><div class="stat-foot"><span class="stat-detail">Approved claims</span></div></article>
+            <article class="stat-card"><div class="stat-top"><span class="stat-title">NEEDS CHANGES / DRAFT</span><span class="stat-icon icon-purple">!</span></div><div class="stat-value" id="my-stat-changes">00</div><div class="stat-foot"><span class="stat-detail">Editable claims</span></div></article>
+          </div>
+
+          <article class="card table-card">
+            <div class="card-heading table-heading">
+              <div><div class="card-kicker">CLAIM HISTORY</div><h2>All my submissions</h2><p>Click an expense or action button to inspect comments, view receipt, or edit &amp; resubmit.</p></div>
+              <div class="table-tools">
+                <input class="search-input" id="my-expenses-search" placeholder="Search expenses or purpose" aria-label="Search my expenses">
+                <select class="filter-select" id="my-expenses-status-filter" aria-label="Filter by status">
+                  <option value="all">All statuses</option>
+                  <option value="draft">Draft</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                  <option value="changes_requested">Needs changes</option>
+                </select>
+                <select class="filter-select" id="my-expenses-category-filter" aria-label="Filter by category">
+                  <option value="all">All categories</option>
+                  <option value="Travel">Travel</option>
+                  <option value="Food">Food</option>
+                  <option value="Business">Business</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table id="my-expenses-table">
+                <thead><tr><th>EXPENSE</th><th>CATEGORY</th><th>DATE</th><th>AMOUNT</th><th>STATUS</th><th>ACTIONS</th></tr></thead>
+                <tbody id="my-expenses-tbody">
+                  <tr><td colspan="6">Loading your expenses...</td></tr>
+                </tbody>
+              </table>
+            </div>
           </article>
         </section>
 
         <section class="view-panel" id="view-approvals" data-panel="approvals">
           <div class="page-heading"><div><div class="eyebrow">MANAGER WORKSPACE</div><h1>Approval queue</h1><p class="page-subtitle">Review requests from your team within your assigned authority.</p></div><span class="header-chip"><i></i> Manager preview</span></div>
-          <div class="role-context"><span class="role-context-icon">!</span><span><strong>Approval boundary:</strong> a manager may approve or reject only within their configured approval limit. Above-limit requests must be handled by an appropriately authorized approver.</span></div>
-          <div class="stats-grid compact-stats">
-            <article class="stat-card"><div class="stat-top"><span class="stat-title">WAITING FOR YOU</span><span class="stat-icon icon-amber">◷</span></div><div class="stat-value">03</div><div class="stat-foot"><span class="stat-detail">Sample queue</span></div></article>
-            <article class="stat-card"><div class="stat-top"><span class="stat-title">WITHIN YOUR LIMIT</span><span class="stat-icon icon-green">✓</span></div><div class="stat-value">02</div><div class="stat-foot"><span class="stat-detail">Eligible for your review</span></div></article>
-            <article class="stat-card"><div class="stat-top"><span class="stat-title">ABOVE YOUR LIMIT</span><span class="stat-icon icon-purple">↑</span></div><div class="stat-value">01</div><div class="stat-foot"><span class="stat-detail">Needs higher authority</span></div></article>
-          </div>
-          <article class="card table-card"><div class="card-heading table-heading"><div><div class="card-kicker">TEAM REQUESTS</div><h2>Pending decisions</h2><p>Example requests and approval boundaries.</p></div><span class="neutral-pill">3 sample requests</span></div>
-            <div class="table-scroll"><table id="approval-table"><thead><tr><th>EMPLOYEE / EXPENSE</th><th>CATEGORY</th><th>AMOUNT</th><th>LIMIT CHECK</th><th>DECISION</th></tr></thead><tbody>
-              <tr data-approval="within"><td><div class="expense-name"><span class="avatar avatar-blue">RK</span><span><strong>Rohan Kumar</strong><small>Client trip · EXP-2026-084</small></span></div></td><td>Travel</td><td class="amount">₹12,800</td><td><span class="limit-tag limit-ok">Within configured limit</span></td><td><div class="decision-actions"><button class="approve-button" data-decision="approve" type="button">Approve</button><button class="reject-button" data-decision="reject" type="button">Reject</button></div></td></tr>
-              <tr data-approval="within"><td><div class="expense-name"><span class="avatar avatar-orange">SP</span><span><strong>Sana Patel</strong><small>Team dinner · EXP-2026-083</small></span></div></td><td>Meals &amp; food</td><td class="amount">₹3,400</td><td><span class="limit-tag limit-ok">Within configured limit</span></td><td><div class="decision-actions"><button class="approve-button" data-decision="approve" type="button">Approve</button><button class="reject-button" data-decision="reject" type="button">Reject</button></div></td></tr>
-              <tr data-approval="over"><td><div class="expense-name"><span class="avatar avatar-purple">DV</span><span><strong>Dev Verma</strong><small>Industry conference · EXP-2026-082</small></span></div></td><td>Travel</td><td class="amount">₹58,000</td><td><span class="limit-tag limit-over">Above configured limit</span></td><td><span class="locked-decision">↑ Higher approval required</span></td></tr>
-            </tbody></table></div>
-          </article>
-          <p class="small-disclaimer">Decision controls are illustrative only. This page does not validate approval limits or submit decisions to a server.</p>
+          <div class="role-context"><span class="role-context-icon">!</span><span><strong>Approval boundary:</strong> manager decision endpoints will be added in the next phase.</span></div>
         </section>
 
         <section class="view-panel" id="view-all-expenses" data-panel="all-expenses">
           <div class="page-heading"><div><div class="eyebrow">FINANCE WORKSPACE</div><h1>All expenses</h1><p class="page-subtitle">Organization-wide visibility across employee expense claims.</p></div><span class="header-chip"><i></i> Finance preview</span></div>
-          <div class="role-context"><span class="role-context-icon">i</span><span><strong>Finance view:</strong> this sample ledger brings all employee expenses into one place for visibility and review.</span></div>
-          <div class="stats-grid compact-stats">
-            <article class="stat-card"><div class="stat-top"><span class="stat-title">TOTAL SUBMITTED</span><span class="stat-icon icon-slate">▤</span></div><div class="stat-value">₹3.84L</div><div class="stat-foot"><span class="stat-detail">Sample quarter total</span></div></article>
-            <article class="stat-card"><div class="stat-top"><span class="stat-title">PENDING REVIEW</span><span class="stat-icon icon-amber">◷</span></div><div class="stat-value">18</div><div class="stat-foot"><span class="stat-detail">Across the organization</span></div></article>
-            <article class="stat-card"><div class="stat-top"><span class="stat-title">APPROVED</span><span class="stat-icon icon-green">✓</span></div><div class="stat-value">46</div><div class="stat-foot"><span class="stat-detail">Sample approved claims</span></div></article>
-            <article class="stat-card"><div class="stat-top"><span class="stat-title">NEEDS REVIEW</span><span class="stat-icon icon-purple">!</span></div><div class="stat-value">04</div><div class="stat-foot"><span class="stat-detail">Sample exceptions</span></div></article>
-          </div>
-          <article class="card table-card"><div class="card-heading table-heading"><div><div class="card-kicker">ORGANIZATION LEDGER</div><h2>Expense register</h2><p>Sample all-employee expense data.</p></div><div class="table-tools"><input class="search-input" data-table-search="all-expenses-table" placeholder="Search employee or expense" aria-label="Search all expenses"><select class="filter-select" data-table-filter="all-expenses-table" aria-label="Filter all expense statuses"><option value="all">All statuses</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Needs changes</option></select></div></div>
-            <div class="table-scroll"><table id="all-expenses-table"><thead><tr><th>EMPLOYEE / EXPENSE</th><th>CATEGORY</th><th>DATE</th><th>AMOUNT</th><th>STATUS</th></tr></thead><tbody>
-              <tr data-status="pending"><td><div class="expense-name"><span class="avatar avatar-blue">RK</span><span><strong>Rohan Kumar</strong><small>Client trip · EXP-2026-084</small></span></div></td><td>Travel</td><td>09 Dec 2026</td><td class="amount">₹12,800</td><td><span class="status status-pending">Pending review</span></td></tr>
-              <tr data-status="pending"><td><div class="expense-name"><span class="avatar avatar-orange">SP</span><span><strong>Sana Patel</strong><small>Team dinner · EXP-2026-083</small></span></div></td><td>Meals &amp; food</td><td>09 Dec 2026</td><td class="amount">₹3,400</td><td><span class="status status-pending">Pending review</span></td></tr>
-              <tr data-status="pending"><td><div class="expense-name"><span class="avatar avatar-purple">DV</span><span><strong>Dev Verma</strong><small>Industry conference · EXP-2026-082</small></span></div></td><td>Travel</td><td>08 Dec 2026</td><td class="amount">₹58,000</td><td><span class="status status-pending">Pending review</span></td></tr>
-              <tr data-status="approved"><td><div class="expense-name"><span class="avatar avatar-green">AM</span><span><strong>Aisha Morgan</strong><small>Client visit — Bengaluru · EXP-2026-081</small></span></div></td><td>Travel</td><td>08 Dec 2026</td><td class="amount">₹8,400</td><td><span class="status status-approved">Approved</span></td></tr>
-              <tr data-status="approved"><td><div class="expense-name"><span class="avatar avatar-blue">RK</span><span><strong>Rohan Kumar</strong><small>Airport transfer · EXP-2026-079</small></span></div></td><td>Travel</td><td>06 Dec 2026</td><td class="amount">₹1,900</td><td><span class="status status-approved">Approved</span></td></tr>
-              <tr data-status="rejected"><td><div class="expense-name"><span class="avatar avatar-orange">SP</span><span><strong>Sana Patel</strong><small>Office supplies · EXP-2026-074</small></span></div></td><td>Supplies</td><td>04 Dec 2026</td><td class="amount">₹2,600</td><td><span class="status status-rejected">Needs changes</span></td></tr>
-            </tbody></table></div>
-          </article>
-          <p class="small-disclaimer">The Finance view uses sample records and does not connect to a database or financial system.</p>
         </section>
 
         <section class="view-panel" id="view-access" data-panel="access">
           <div class="page-heading"><div><div class="eyebrow">SECURITY &amp; GOVERNANCE</div><h1>Roles &amp; access</h1><p class="page-subtitle">A clear access model: the right people, with the right permissions.</p></div><span class="header-chip"><i></i> Policy preview</span></div>
-          <div class="security-hero"><div class="security-hero-icon">◇</div><div><div class="card-kicker">SECURITY PRINCIPLE</div><h2>Authentication identifies the person.<br>Authorization controls what they can do.</h2><p>Signing in should never automatically grant access to every expense or action.</p></div></div>
-          <div class="access-grid">
-            <article class="card role-card"><div class="role-card-head"><span class="role-symbol employee-symbol">E</span><span class="role-name-tag">ROLE 01</span></div><h3>Employee</h3><p>Creates expense claims and follows their own requests.</p><ul><li><b class="allow">✓</b> Submit an expense</li><li><b class="allow">✓</b> View own submissions</li><li><b class="deny">—</b> Approve expense claims</li><li><b class="deny">—</b> View all company expenses</li></ul></article>
-            <article class="card role-card"><div class="role-card-head"><span class="role-symbol manager-symbol">M</span><span class="role-name-tag">ROLE 02</span></div><h3>Manager</h3><p>Reviews team claims within their assigned approval authority.</p><ul><li><b class="allow">✓</b> View assigned team requests</li><li><b class="allow">✓</b> Approve/reject within limit</li><li><b class="deny">—</b> Approve above configured limit</li><li><b class="deny">—</b> View every company expense by default</li></ul></article>
-            <article class="card role-card"><div class="role-card-head"><span class="role-symbol finance-symbol">F</span><span class="role-name-tag">ROLE 03</span></div><h3>Finance</h3><p>Has organization-wide visibility into expense records.</p><ul><li><b class="allow">✓</b> View all expenses</li><li><b class="allow">✓</b> Review expense status</li><li><b class="allow">✓</b> Monitor approval progress</li><li><b class="deny">—</b> Change access rules by default</li></ul></article>
-          </div>
-          <article class="card policy-card"><div class="card-heading"><div><div class="card-kicker">APPROVAL GOVERNANCE</div><h2>Approval limits matter</h2><p>Approval authority must be checked for each request.</p></div><span class="policy-shield">♢</span></div>
-            <div class="limit-flow"><div class="limit-node"><span>01</span><strong>Expense submitted</strong><small>Employee creates a claim.</small></div><div class="limit-arrow">→</div><div class="limit-node"><span>02</span><strong>Limit evaluated</strong><small>Check manager’s assigned limit.</small></div><div class="limit-arrow">→</div><div class="limit-node limit-node-green"><span>03</span><strong>Authorized decision</strong><small>Allow only permitted action.</small></div></div>
-            <div class="policy-foot"><span>ⓘ</span> Exact monetary limits and escalation routes must be configured by the business. They are intentionally not assumed in this prototype.</div>
-          </article>
-          <article class="card security-rules"><div><div class="card-kicker">FOUNDATION FOR THE BACKEND</div><h2>Security is more than a hidden button.</h2><p>The future API must validate identity, role, permission, resource ownership and approval limit on every protected action.</p></div><ul><li><span>01</span> Deny by default</li><li><span>02</span> Least privilege</li><li><span>03</span> Server-side authorization</li><li><span>04</span> Audit sensitive actions</li></ul></article>
+          <div class="security-hero"><div class="security-hero-icon">◇</div><div><div class="card-kicker">SECURITY PRINCIPLE</div><h2>Authentication identifies the person.<br>Authorization controls what they can do.</h2><p>Every expense and receipt request validates session authentication and resource ownership on the server.</p></div></div>
         </section>
 
-        <footer class="app-footer"><span>ExpenseDesk <b>·</b> Expense Approval System</span><span><i></i> Static prototype · Sample data</span></footer>
+        <footer class="app-footer"><span>ExpenseDesk <b>·</b> Expense Approval System</span><span><i></i> Employee Module Connected</span></footer>
       </div>
     </main>
   </div>
 
+  <!-- Create or Edit/Resubmit Expense Modal -->
   <div class="modal-backdrop" id="expense-modal" hidden>
     <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-      <div class="modal-header"><div><div class="card-kicker">NEW CLAIM</div><h2 id="modal-title">Submit an expense</h2><p>Enter an example expense to preview the form.</p></div><button class="modal-close" type="button" data-close-expense aria-label="Close dialog">×</button></div>
-      <form id="expense-form">
-        <div><label for="expense-title">Expense title</label><input id="expense-title" name="title" required placeholder="e.g. Client visit to Hyderabad"></div>
-        <div class="form-row"><div><label for="expense-category">Category</label><select id="expense-category" name="category"><option>Travel</option><option>Meals &amp; food</option><option>Accommodation</option><option>Supplies</option><option>Software</option><option>Other</option></select></div><div><label for="expense-amount">Amount (₹)</label><input id="expense-amount" name="amount" type="number" min="1" step="1" required placeholder="0"></div></div>
-        <div><label for="expense-date">Expense date</label><input id="expense-date" name="date" type="date" required></div>
-        <div class="receipt-placeholder"><span>＋</span><div><strong>Attach receipt</strong><small>File upload is not enabled in this static prototype.</small></div></div>
-        <div class="form-notice">Demo only: this form does not submit or save an expense.</div>
-        <div class="modal-actions"><button class="button button-secondary" type="button" data-close-expense>Cancel</button><button class="button button-primary" type="submit">Preview request <span>→</span></button></div>
+      <div class="modal-header">
+        <div>
+          <div class="card-kicker" id="modal-kicker">NEW CLAIM</div>
+          <h2 id="modal-title">Submit an expense</h2>
+          <p id="modal-subtitle">Enter expense details and optionally attach a receipt.</p>
+        </div>
+        <button class="modal-close" type="button" data-close-expense aria-label="Close dialog">×</button>
+      </div>
+      <form id="expense-form" enctype="multipart/form-data">
+        <input type="hidden" id="expense-edit-id" name="editId" value="">
+        <div>
+          <label for="expense-title">Expense title</label>
+          <input id="expense-title" name="title" required maxlength="140" placeholder="e.g. Client visit to Hyderabad">
+        </div>
+        <div>
+          <label for="expense-purpose">Business purpose</label>
+          <input id="expense-purpose" name="businessPurpose" required maxlength="500" placeholder="e.g. On-site project discovery meeting">
+        </div>
+        <div class="form-row">
+          <div>
+            <label for="expense-category">Category</label>
+            <select id="expense-category" name="category" required>
+              <option value="Travel">Travel</option>
+              <option value="Food">Food</option>
+              <option value="Business">Business</option>
+            </select>
+          </div>
+          <div>
+            <label for="expense-amount">Amount</label>
+            <input id="expense-amount" name="amount" type="number" min="0.01" step="0.01" required placeholder="0.00">
+          </div>
+        </div>
+        <div class="form-row">
+          <div>
+            <label for="expense-currency">Currency</label>
+            <input id="expense-currency" name="currency" maxlength="6" value="INR" placeholder="INR">
+          </div>
+          <div>
+            <label for="expense-date">Expense date</label>
+            <input id="expense-date" name="expenseDate" type="date" required>
+          </div>
+        </div>
+        <div>
+          <label for="expense-description">Notes / Description (optional)</label>
+          <input id="expense-description" name="description" maxlength="1000" placeholder="Additional context or vendor details">
+        </div>
+        <div>
+          <label for="expense-receipt">Receipt (JPEG, PNG, WebP, or PDF — max 10 MB)</label>
+          <input id="expense-receipt" name="receipt" type="file" accept="image/jpeg,image/png,image/webp,application/pdf">
+        </div>
+        <div class="modal-actions">
+          <button class="button button-secondary" type="button" data-close-expense>Cancel</button>
+          <button class="button button-secondary" type="button" id="save-draft-button">Save as draft</button>
+          <button class="button button-primary" type="submit" id="submit-expense-button">Submit expense <span>→</span></button>
+        </div>
       </form>
     </section>
   </div>
+
+  <!-- Expense Details, Manager Comments & Receipt Modal -->
+  <div class="modal-backdrop" id="expense-detail-modal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title">
+      <div class="modal-header">
+        <div>
+          <div class="card-kicker">CLAIM DETAILS</div>
+          <h2 id="detail-modal-title">Expense details</h2>
+          <p id="detail-modal-subtitle"></p>
+        </div>
+        <button class="modal-close" type="button" id="close-detail-modal" aria-label="Close details dialog">×</button>
+      </div>
+      <div id="detail-modal-body" class="detail-body"></div>
+      <div class="modal-actions">
+        <button class="button button-secondary" type="button" id="detail-view-receipt-btn" hidden>View receipt</button>
+        <button class="button button-primary" type="button" id="detail-edit-resubmit-btn" hidden>Edit &amp; resubmit</button>
+        <button class="button button-secondary" type="button" id="detail-close-btn">Close</button>
+      </div>
+    </section>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
