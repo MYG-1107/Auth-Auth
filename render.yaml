@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     region: singapore
-    branch: feature/resend-auth-backend
+    branch: main
     rootDir: backend
     buildCommand: npm install --no-audit --no-fund && npm run build
     startCommand: npm start
