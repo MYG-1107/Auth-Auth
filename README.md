@@ -12,7 +12,7 @@ Responsive frontend prototype plus a NestJS authentication API foundation for em
 - `/verify-email/` — consumes an email-verification token.
 - `/dashboard/` — prototype expense workspace.
 
-The public frontend remains deployable as a static site. Set the public API origin in `auth-config.js` after deploying the backend. No private credentials belong in that file.
+The public frontend remains deployable as a static site. The public API origin is configured in `auth-config.js`. No private credentials belong in that file.
 
 ## Backend
 
@@ -31,17 +31,45 @@ Implemented API workflows:
 
 See [backend/README.md](backend/README.md) for local setup, Render deployment, environment variables, routes, cookie requirements and security notes. The root [render.yaml](render.yaml) defines the Render Blueprint. See [docs/RESEND_EMAIL_INTEGRATION.md](docs/RESEND_EMAIL_INTEGRATION.md) for the Resend account checklist.
 
-## Render deployment\n\nA Render Blueprint is provided at the repository root. The first test deployment uses the PR branch `feature/resend-auth-backend` because the backend is not yet merged into `main`. Connect the GitHub repository in Render and create a Blueprint from that branch. After PR #3 is merged, switch the Blueprint/service branch to `main`. Render prompts for the MongoDB URI, Resend API key and verified sender address. See [backend/README.md](backend/README.md) for the exact setup sequence.\n\nThe initial Blueprint uses Render's free plan for testing. Free web services sleep after 15 minutes without inbound traffic and may take around a minute to wake. Choose a paid plan for always-on production behavior.\n\n## Important configuration still required
+## Render deployment
 
-The source code does not contain a Resend API key, MongoDB credentials or a deployed API URL. Before live email/authentication can work:
+PR [#3](https://github.com/MYG-1107/Auth-Auth/pull/3) was merged into `main` on December 9, 2026. The Render Blueprint now tracks `main`; do not deploy the old `feature/resend-auth-backend` branch.
 
-1. Verify a sender domain in Resend and create a Sending Access API key restricted to that domain.
-2. Create a MongoDB database/user and configure `MONGODB_URI`.
-3. Deploy `backend/` to an HTTPS Node.js host and add the backend environment variables there.
-4. Configure the frontend's `apiBaseUrl` in `auth-config.js` to the deployed API origin.
-5. Configure the exact frontend origin in `FRONTEND_ALLOWED_ORIGINS`.
+The frontend's current public API configuration points to:
 
-The current GitHub Pages origin and a separately hosted API are cross-site. Browser privacy settings may block cross-site session cookies, even with `SameSite=None; Secure`. For reliable production login, use a custom frontend domain and API subdomain under the same registrable domain (or a same-origin reverse proxy). Do not treat a successful build as proof that live email delivery or browser cookie behavior has been verified.
+`https://expensedesk-auth-api-ddsb.onrender.com`
+
+The corresponding readiness endpoint is:
+
+`https://expensedesk-auth-api-ddsb.onrender.com/api/v1/health`
+
+The repository configuration and PR deployment notes identify this as the provisioned Render service URL. The URL must still be checked in the Render dashboard and the live health endpoint before treating the deployment as healthy. A healthy response is JSON containing `"status":"ok"`; the endpoint also pings MongoDB.
+
+The Render service must have these secret/configuration values set in its Environment page:
+
+- `MONGODB_URI` — MongoDB connection string for the application database.
+- `RESEND_API_KEY` — Resend Sending Access key restricted to the verified sender domain.
+- `RESEND_FROM_EMAIL` — sender identity on that verified domain, for example `ExpenseDesk <no-reply@auth.example.com>`.
+
+The Blueprint already supplies the non-secret runtime settings, including the GitHub Pages frontend URL/origin, HTTPS-only cookies and `SameSite=None`. Render Free services sleep after 15 minutes without inbound traffic and may take around a minute to wake. Choose a paid plan for always-on production behavior.
+
+## Deployment verification status
+
+A successful source build is not proof of a working production deployment. The PR #3 deployment notes recorded a successful Render build but a runtime startup failure because the three values above were missing at that time. Confirm that they have since been added, then verify:
+
+1. `GET /api/v1/health` returns HTTP 200 with `{"status":"ok"}`.
+2. Render logs show MongoDB connected and no environment-validation/startup errors.
+3. Signup sends a real verification email from the verified Resend sender; the link verifies the account.
+4. Forgot-password sends a real reset email; the one-time reset link changes the password.
+5. Login sets the session cookie, `GET /api/v1/auth/me` returns the user on a subsequent request, refresh rotates the session, and logout revokes it.
+
+Do not paste Render secrets, MongoDB credentials, Resend keys or raw authentication tokens into GitHub or chat.
+
+## GitHub Pages and session-cookie limitation
+
+The current frontend is hosted at `myg-1107.github.io`, while the API is hosted at `*.onrender.com`. These are different sites. The API uses `SameSite=None; Secure` and credentialed CORS, and frontend requests use `credentials: "include"`. This permits cross-site cookies where browser policy allows them, but browsers or user privacy settings that block third-party cookies may still prevent login persistence.
+
+Test the login/refresh/`/auth/me` flow in every browser version you intend to support, including its third-party-cookie/privacy settings. For reliable production authentication, use a custom frontend domain and API subdomain under the same registrable domain (for example, `app.example.com` and `api.example.com`) or a same-origin reverse proxy. Until those browser tests pass, do not claim session persistence is verified.
 
 ## Static preview limitations
 
