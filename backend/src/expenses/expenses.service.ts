@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -43,6 +44,7 @@ export interface UploadedReceiptFile {
 
 @Injectable()
 export class ExpensesService {
+  private readonly logger = new Logger(ExpensesService.name);
   // Stored outside web/public directories so direct static URLs do not exist
   private readonly receiptStorageDir = path.resolve(
     __dirname,
@@ -357,13 +359,12 @@ export class ExpensesService {
       });
 
       if (managerObjectId) {
-        await this.notificationModel.create({
+        await this.createNotificationSafely({
           organizationId: org._id,
           recipientId: managerObjectId,
           expenseId: created._id,
           type: 'expense_submitted',
           message: `${user.name} submitted "${created.title}" (${created.currency} ${created.amount}) for review.`,
-          isRead: false,
         });
       }
     }
@@ -476,6 +477,19 @@ export class ExpensesService {
     );
   }
 
+  private async createNotificationSafely(
+    notification: Pick<
+      Notification,
+      'organizationId' | 'recipientId' | 'expenseId' | 'type' | 'message'
+    >,
+  ): Promise<void> {
+    try {
+      await this.notificationModel.create({ ...notification, isRead: false });
+    } catch {
+      this.logger.warn(`Failed to create ${notification.type} notification.`);
+    }
+  }
+
   private canAccessExpense(
     actor: UserDocument,
     expense: Pick<Expense, 'organizationId' | 'employeeId' | 'assignedManagerId'>,
@@ -567,6 +581,14 @@ export class ExpensesService {
       action: `marked_${status}`,
       metadata: { previousStatus: 'approved', newStatus: status },
       ipAddress,
+    });
+
+    await this.createNotificationSafely({
+      organizationId,
+      recipientId: updated.employeeId,
+      expenseId: updated._id,
+      type: `expense_${status}`,
+      message: `Your expense "${updated.title}" was marked as ${status}.`,
     });
 
     return updated;
@@ -785,6 +807,13 @@ export class ExpensesService {
         : 'Approved by an elevated approver after escalation.',
       ipAddress,
     );
+    await this.createNotificationSafely({
+      organizationId: updated.organizationId,
+      recipientId: updated.employeeId,
+      expenseId: updated._id,
+      type: 'expense_approved',
+      message: `${user.name} approved "${updated.title}".`,
+    });
     return updated;
   }
 
@@ -806,6 +835,13 @@ export class ExpensesService {
       managerComments: rejectionReason,
     });
     await this.recordApprovalAction(updated, user, 'rejected', rejectionReason, ipAddress);
+    await this.createNotificationSafely({
+      organizationId: updated.organizationId,
+      recipientId: updated.employeeId,
+      expenseId: updated._id,
+      type: 'expense_rejected',
+      message: `${user.name} rejected "${updated.title}".`,
+    });
     return updated;
   }
 
@@ -833,6 +869,13 @@ export class ExpensesService {
       correctionNote,
       ipAddress,
     );
+    await this.createNotificationSafely({
+      organizationId: updated.organizationId,
+      recipientId: updated.employeeId,
+      expenseId: updated._id,
+      type: 'expense_correction_requested',
+      message: `${user.name} requested a correction to "${updated.title}".`,
+    });
     return updated;
   }
 
@@ -873,6 +916,13 @@ export class ExpensesService {
       escalationNote || 'Escalated for higher approval.',
       ipAddress,
     );
+    await this.createNotificationSafely({
+      organizationId: updated.organizationId,
+      recipientId: higherApprover?._id || updated.employeeId,
+      expenseId: updated._id,
+      type: 'expense_escalated',
+      message: `Expense "${updated.title}" was escalated for higher approval.`,
+    });
     return updated;
   }
 
@@ -1022,13 +1072,12 @@ export class ExpensesService {
       });
 
       if (expense.assignedManagerId) {
-        await this.notificationModel.create({
+        await this.createNotificationSafely({
           organizationId: expense.organizationId,
           recipientId: expense.assignedManagerId,
           expenseId: expense._id,
           type: 'expense_resubmitted',
           message: `${user.name} resubmitted "${expense.title}" for approval.`,
-          isRead: false,
         });
       }
     }

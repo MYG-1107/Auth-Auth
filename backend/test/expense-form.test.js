@@ -28,6 +28,7 @@ function createExpenseService(expense, options = {}) {
       : options.employeeOrganizationId;
   const history = [];
   const audits = [];
+  const notifications = [];
   const organizationModel = {
     findOne: () => queryResult(defaultOrganization),
     findById: id =>
@@ -55,7 +56,12 @@ function createExpenseService(expense, options = {}) {
       return entry;
     },
   };
-  const notificationModel = { create: async entry => entry };
+  const notificationModel = {
+    create: async entry => {
+      notifications.push(entry);
+      return entry;
+    },
+  };
   const userModel = {
     findById: () =>
       queryResult({
@@ -74,8 +80,10 @@ function createExpenseService(expense, options = {}) {
     ),
     organization,
     defaultOrganization,
+    manager,
     history,
     audits,
+    notifications,
   };
 }
 
@@ -122,6 +130,7 @@ test("creates an expense with validated receipt metadata and custom fields", asy
     );
 
     assert.equal(expense.status, "draft");
+    assert.equal(harness.notifications.length, 0);
     assert.equal(String(expense.organizationId), String(harness.organization._id));
     assert.notEqual(
       String(expense.organizationId),
@@ -141,6 +150,33 @@ test("creates an expense with validated receipt metadata and custom fields", asy
   } finally {
     await fs.rm(tempDir, { recursive: true, force: true });
   }
+});
+
+test("notifies the assigned manager when an employee submits an expense", async () => {
+  const harness = createExpenseService();
+  const expense = await harness.service.createExpense(
+    {
+      id: new Types.ObjectId().toString(),
+      name: "Test Employee",
+      email: "employee@example.test",
+      role: "employee",
+    },
+    {
+      title: "Client travel",
+      businessPurpose: "Visit client office",
+      category: "Travel",
+      amount: 1250,
+      expenseDate: "2026-12-10",
+      status: "pending",
+    },
+  );
+
+  assert.equal(expense.status, "pending");
+  assert.equal(harness.notifications[0].type, "expense_submitted");
+  assert.equal(
+    String(harness.notifications[0].recipientId),
+    String(harness.manager._id),
+  );
 });
 
 test("rejects creating an expense for an employee without an organization", async () => {
@@ -207,6 +243,7 @@ test("edits and resubmits an owned correction-requested expense with custom fiel
     { key: "Trip code", type: "text", value: "TR-18" },
   ]);
   assert.equal(harness.history[0].action, "resubmitted");
+  assert.equal(harness.notifications[0].type, "expense_resubmitted");
 });
 
 test("blocks editing approved, paid, and processed expenses", async () => {

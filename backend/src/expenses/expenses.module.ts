@@ -17,6 +17,8 @@ import {
 } from './schemas/notification.schema';
 import { ExpensesController } from './expenses.controller';
 import { ExpensesService } from './expenses.service';
+import { NotificationsController } from './notifications.controller';
+import { NotificationsService } from './notifications.service';
 
 @Module({
   imports: [
@@ -29,8 +31,8 @@ import { ExpensesService } from './expenses.service';
       { name: Notification.name, schema: NotificationSchema },
     ]),
   ],
-  controllers: [ExpensesController],
-  providers: [ExpensesService],
+  controllers: [ExpensesController, NotificationsController],
+  providers: [ExpensesService, NotificationsService],
   exports: [MongooseModule, ExpensesService],
 })
 export class ExpensesModule {}

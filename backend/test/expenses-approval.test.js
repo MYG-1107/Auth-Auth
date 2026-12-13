@@ -61,6 +61,7 @@ function createHarness(options = {}) {
   };
   const approvalHistory = [];
   const auditEntries = [];
+  const notifications = [];
   const historyModel = {
     create: async entry => {
       const saved = { ...entry, _id: new Types.ObjectId(), createdAt: new Date() };
@@ -71,6 +72,15 @@ function createHarness(options = {}) {
   const auditLogModel = {
     create: async entry => {
       auditEntries.push(entry);
+      return entry;
+    },
+  };
+  const notificationModel = {
+    create: async entry => {
+      if (options.notificationFailure) {
+        throw new Error("notification persistence failed");
+      }
+      notifications.push(entry);
       return entry;
     },
   };
@@ -127,7 +137,12 @@ function createHarness(options = {}) {
           return null;
         }
         if (filter.status !== expense.status) return null;
-        if (filter.employeeId.$ne.toString() === expense.employeeId.toString()) return null;
+        if (
+          filter.employeeId &&
+          filter.employeeId.$ne.toString() === expense.employeeId.toString()
+        ) {
+          return null;
+        }
         if (
           filter.assignedManagerId &&
           filter.assignedManagerId.toString() !== expense.assignedManagerId.toString()
@@ -155,9 +170,10 @@ function createHarness(options = {}) {
     expenseModel,
     historyModel,
     auditLogModel,
-    {},
+    notificationModel,
     userModel,
   );
+  service.logger.warn = () => {};
 
   return {
     service,
@@ -168,6 +184,7 @@ function createHarness(options = {}) {
     higherApproverId,
     approvalHistory,
     auditEntries,
+    notifications,
   };
 }
 
@@ -180,6 +197,11 @@ test("approves expenses below the limit and exactly at the limit", async () => {
     );
     assert.equal(result.status, "approved");
     assert.equal(harness.approvalHistory[0].action, "approved");
+    assert.equal(harness.notifications[0].type, "expense_approved");
+    assert.equal(
+      String(harness.notifications[0].recipientId),
+      String(harness.expense.employeeId),
+    );
   }
 });
 
@@ -217,6 +239,7 @@ test("requires a rejection reason and records a valid rejection", async () => {
   assert.equal(result.status, "rejected");
   assert.equal(result.rejectionReason, "Receipt does not match the amount.");
   assert.equal(harness.approvalHistory[0].action, "rejected");
+  assert.equal(harness.notifications[0].type, "expense_rejected");
 });
 
 test("requires and records a correction note", async () => {
@@ -237,6 +260,7 @@ test("requires and records a correction note", async () => {
   assert.equal(result.status, "correction_requested");
   assert.equal(result.correctionNote, "Please add the business purpose.");
   assert.equal(harness.approvalHistory[0].action, "correction_requested");
+  assert.equal(harness.notifications[0].type, "expense_correction_requested");
 });
 
 test("escalates an expense and routes it to an elevated approver", async () => {
@@ -250,6 +274,11 @@ test("escalates an expense and routes it to an elevated approver", async () => {
   assert.equal(String(result.escalatedTo), String(harness.higherApproverId));
   assert.equal(harness.approvalHistory[0].action, "escalated");
   assert.equal(harness.approvalHistory[0].comments, "Above my approval authority.");
+  assert.equal(harness.notifications[0].type, "expense_escalated");
+  assert.equal(
+    String(harness.notifications[0].recipientId),
+    String(harness.higherApproverId),
+  );
 });
 
 test("leaves an escalation unassigned when elevated approvers are in another organization", async () => {
@@ -263,6 +292,11 @@ test("leaves an escalation unassigned when elevated approvers are in another org
   );
   assert.equal(result.status, "escalated");
   assert.equal(result.escalatedTo, undefined);
+  assert.equal(
+    String(harness.notifications[0].recipientId),
+    String(harness.expense.employeeId),
+  );
+  assert.equal(harness.notifications[0].type, "expense_escalated");
 });
 
 test("does not list another organization's unassigned escalations", async () => {
@@ -291,6 +325,36 @@ test("finance dashboard and finance actions stay within the actor's organization
     ),
     error => error.getStatus() === 404,
   );
+});
+
+test("notifies employees when finance marks expenses paid or processed", async () => {
+  for (const status of ["paid", "processed"]) {
+    const harness = createHarness({
+      actorRole: "finance",
+      status: "approved",
+    });
+    const result = await harness.service.markFinanceExpenseStatus(
+      harness.user,
+      String(harness.expense._id),
+      status,
+    );
+    assert.equal(result.status, status);
+    assert.equal(harness.notifications[0].type, `expense_${status}`);
+    assert.equal(
+      String(harness.notifications[0].recipientId),
+      String(harness.expense.employeeId),
+    );
+  }
+});
+
+test("notification persistence failure does not fail an approval action", async () => {
+  const harness = createHarness({ notificationFailure: true });
+  const result = await harness.service.approveExpense(
+    harness.user,
+    String(harness.expense._id),
+  );
+  assert.equal(result.status, "approved");
+  assert.equal(harness.notifications.length, 0);
 });
 
 test("admin cannot view another organization's expense or receipt", async () => {
