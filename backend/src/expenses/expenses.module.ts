@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AuthModule } from '../auth/auth.module';
+import { EmailModule } from '../email/email.module';
 import {
   Organization,
   OrganizationSchema,
@@ -23,6 +24,7 @@ import { NotificationsService } from './notifications.service';
 @Module({
   imports: [
     AuthModule,
+    EmailModule,
     MongooseModule.forFeature([
       { name: Organization.name, schema: OrganizationSchema },
       { name: Expense.name, schema: ExpenseSchema },

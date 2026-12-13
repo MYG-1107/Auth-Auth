@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Resend } from 'resend';
+import { ExpenseEmailType } from './email-outbox.schema';
 
 @Injectable()
 export class ResendEmailService {
@@ -80,6 +81,50 @@ export class ResendEmailService {
       'Welcome to ExpenseDesk',
       html,
       'Hello ' + name + ', your email has been verified. You can now sign in to ExpenseDesk.',
+      idempotencyKey,
+    );
+  }
+
+  async sendExpenseNotificationEmail(
+    email: string,
+    type: ExpenseEmailType,
+    data: { actorName: string; expenseTitle: string },
+    idempotencyKey: string,
+  ): Promise<string> {
+    const subjects: Record<ExpenseEmailType, string> = {
+      expense_submitted: 'Expense submitted',
+      expense_approved: 'Expense approved',
+      expense_rejected: 'Expense rejected',
+      expense_correction_requested: 'Expense correction requested',
+      expense_resubmitted: 'Expense resubmitted',
+      expense_escalated: 'Expense escalated',
+      expense_processed: 'Expense processed',
+      expense_paid: 'Expense paid',
+    };
+    const descriptions: Record<ExpenseEmailType, string> = {
+      expense_submitted: 'submitted for your review',
+      expense_approved: 'approved',
+      expense_rejected: 'rejected',
+      expense_correction_requested: 'requested a correction for',
+      expense_resubmitted: 'resubmitted for your review',
+      expense_escalated: 'escalated for higher approval',
+      expense_processed: 'marked as processed',
+      expense_paid: 'marked as paid',
+    };
+    const safeActorName = this.escapeHtml(data.actorName);
+    const safeExpenseTitle = this.escapeHtml(data.expenseTitle);
+    const action = descriptions[type];
+    const html = this.emailLayout(
+      subjects[type],
+      `<p>${safeActorName} ${action} the expense <strong>${safeExpenseTitle}</strong>.</p>`,
+    );
+    const text = `${data.actorName} ${action} the expense "${data.expenseTitle}".`;
+
+    return this.send(
+      email,
+      subjects[type],
+      html,
+      text,
       idempotencyKey,
     );
   }

@@ -10,6 +10,7 @@ import { Model } from 'mongoose';
 import {
   EmailOutbox,
   EmailOutboxDocument,
+  ExpenseEmailType,
   EmailOutboxType,
 } from './email-outbox.schema';
 import { ResendEmailService } from './resend.service';
@@ -89,14 +90,24 @@ export class EmailOutboxService implements OnModuleInit, OnModuleDestroy {
     return this.enqueue(recipient, 'welcome', { name });
   }
 
+  sendExpenseNotificationEmail(
+    recipient: string,
+    type: ExpenseEmailType,
+    data: { actorName: string; expenseTitle: string },
+    eventId: string,
+  ): Promise<string> {
+    return this.enqueue(recipient, type, data, undefined, eventId);
+  }
+
   private async enqueue(
     recipient: string,
     type: EmailOutboxType,
     data: Record<string, unknown>,
     expiresAt?: Date,
+    eventId?: string,
   ): Promise<string> {
     if (
-      type !== 'welcome' &&
+      (type === 'verification' || type === 'password_reset') &&
       (!expiresAt || Number.isNaN(expiresAt.getTime()))
     ) {
       throw new Error('Verification and reset emails require a valid expiry time.');
@@ -109,6 +120,7 @@ export class EmailOutboxService implements OnModuleInit, OnModuleDestroy {
           type,
           data,
           expiresAt: expiresAt?.toISOString(),
+          eventId,
         }),
       )
       .digest('hex');
@@ -222,18 +234,17 @@ export class EmailOutboxService implements OnModuleInit, OnModuleDestroy {
       throw new Error('Email outbox message data is missing.');
     }
     if (
-      job.type !== 'welcome' &&
+      (job.type === 'verification' || job.type === 'password_reset') &&
       (!job.expiresAt || job.expiresAt <= now)
     ) {
       throw new ExpiredEmailLinkError();
     }
-    const name = this.requireString(job.data, 'name');
     const idempotencyKey = job._id.toString();
     switch (job.type) {
       case 'verification':
         await this.resendEmailService.sendVerificationEmail(
           job.recipient,
-          name,
+          this.requireString(job.data, 'name'),
           this.requireString(job.data, 'verificationUrl'),
           idempotencyKey,
         );
@@ -241,7 +252,7 @@ export class EmailOutboxService implements OnModuleInit, OnModuleDestroy {
       case 'password_reset':
         await this.resendEmailService.sendPasswordResetEmail(
           job.recipient,
-          name,
+          this.requireString(job.data, 'name'),
           this.requireString(job.data, 'resetUrl'),
           idempotencyKey,
         );
@@ -249,7 +260,25 @@ export class EmailOutboxService implements OnModuleInit, OnModuleDestroy {
       case 'welcome':
         await this.resendEmailService.sendWelcomeEmail(
           job.recipient,
-          name,
+          this.requireString(job.data, 'name'),
+          idempotencyKey,
+        );
+        return;
+      case 'expense_submitted':
+      case 'expense_approved':
+      case 'expense_rejected':
+      case 'expense_correction_requested':
+      case 'expense_resubmitted':
+      case 'expense_escalated':
+      case 'expense_processed':
+      case 'expense_paid':
+        await this.resendEmailService.sendExpenseNotificationEmail(
+          job.recipient,
+          job.type,
+          {
+            actorName: this.requireString(job.data, 'actorName'),
+            expenseTitle: this.requireString(job.data, 'expenseTitle'),
+          },
           idempotencyKey,
         );
         return;

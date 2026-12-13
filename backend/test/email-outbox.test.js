@@ -212,6 +212,40 @@ test("new verification and password-reset links produce distinct outbox emails",
   assert.equal(sendCount, 4);
 });
 
+test("expense emails use an event id and escape user-entered HTML", async () => {
+  const requests = [];
+  const harness = createHarness(async (payload, options) => {
+    requests.push({ payload, options });
+    return { data: { id: "resend-expense-id" }, error: null };
+  });
+  const eventId = new Types.ObjectId().toString();
+  const data = {
+    actorName: '<img src=x onerror="alert(1)">',
+    expenseTitle: 'Trip <script>alert("x")</script>',
+  };
+  const firstId = await harness.service.sendExpenseNotificationEmail(
+    "employee@example.test",
+    "expense_submitted",
+    data,
+    eventId,
+  );
+  const duplicateId = await harness.service.sendExpenseNotificationEmail(
+    "employee@example.test",
+    "expense_submitted",
+    data,
+    eventId,
+  );
+  assert.equal(firstId, duplicateId);
+  await harness.service.processDueEmails(new Date());
+
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].options.idempotencyKey, firstId);
+  assert.match(requests[0].payload.html, /&lt;img src=x onerror=&quot;alert\(1\)&quot;&gt;/);
+  assert.match(requests[0].payload.html, /&lt;script&gt;alert\(&quot;x&quot;\)&lt;\/script&gt;/);
+  assert.equal(requests[0].payload.html.includes(data.actorName), false);
+  assert.equal(requests[0].payload.html.includes(data.expenseTitle), false);
+});
+
 test("reclaims a pending email after a worker crashes and its lease expires", async () => {
   let sendCount = 0;
   const harness = createHarness(async () => {

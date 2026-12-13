@@ -3,7 +3,20 @@ import { HydratedDocument, Schema as MongooseSchema } from 'mongoose';
 
 export type EmailOutboxDocument = HydratedDocument<EmailOutbox>;
 export type EmailOutboxStatus = 'pending' | 'sent' | 'failed';
-export type EmailOutboxType = 'verification' | 'password_reset' | 'welcome';
+export type ExpenseEmailType =
+  | 'expense_submitted'
+  | 'expense_approved'
+  | 'expense_rejected'
+  | 'expense_correction_requested'
+  | 'expense_resubmitted'
+  | 'expense_escalated'
+  | 'expense_processed'
+  | 'expense_paid';
+export type EmailOutboxType =
+  | 'verification'
+  | 'password_reset'
+  | 'welcome'
+  | ExpenseEmailType;
 
 @Schema({ timestamps: true })
 export class EmailOutbox {

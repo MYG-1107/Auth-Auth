@@ -62,6 +62,7 @@ function createHarness(options = {}) {
   const approvalHistory = [];
   const auditEntries = [];
   const notifications = [];
+  const queuedEmails = [];
   const historyModel = {
     create: async entry => {
       const saved = { ...entry, _id: new Types.ObjectId(), createdAt: new Date() };
@@ -71,8 +72,9 @@ function createHarness(options = {}) {
   };
   const auditLogModel = {
     create: async entry => {
-      auditEntries.push(entry);
-      return entry;
+      const saved = { ...entry, _id: new Types.ObjectId() };
+      auditEntries.push(saved);
+      return saved;
     },
   };
   const notificationModel = {
@@ -85,7 +87,27 @@ function createHarness(options = {}) {
     },
   };
   const userModel = {
-    findById: id => queryResult(String(id) === String(managerId) ? actor : null),
+    findById: id => {
+      const idValue = String(id);
+      if (idValue === String(managerId)) {
+        return queryResult(actor);
+      }
+      if (idValue === String(employeeId)) {
+        return queryResult({
+          _id: employeeId,
+          email: "employee@example.test",
+          organizationId: expenseOrganizationId,
+        });
+      }
+      if (idValue === String(higherApproverId)) {
+        return queryResult({
+          _id: higherApproverId,
+          email: "approver@example.test",
+          organizationId: higherApproverOrganizationId,
+        });
+      }
+      return queryResult(null);
+    },
     findOne: filter =>
       queryResult(
         options.noHigherApprover ||
@@ -101,6 +123,15 @@ function createHarness(options = {}) {
               organizationId: higherApproverOrganizationId,
             },
       ),
+  };
+  const emailOutboxService = {
+    sendExpenseNotificationEmail: async (recipient, type, data, eventId) => {
+      if (options.emailFailure) {
+        throw new Error("email outbox unavailable");
+      }
+      queuedEmails.push({ recipient, type, data, eventId });
+      return "outbox-id";
+    },
   };
   const expenseModel = {
     findById: () => queryResult(expense),
@@ -172,6 +203,7 @@ function createHarness(options = {}) {
     auditLogModel,
     notificationModel,
     userModel,
+    emailOutboxService,
   );
   service.logger.warn = () => {};
 
@@ -185,6 +217,7 @@ function createHarness(options = {}) {
     approvalHistory,
     auditEntries,
     notifications,
+    queuedEmails,
   };
 }
 
@@ -202,6 +235,8 @@ test("approves expenses below the limit and exactly at the limit", async () => {
       String(harness.notifications[0].recipientId),
       String(harness.expense.employeeId),
     );
+    assert.equal(harness.queuedEmails[0].type, "expense_approved");
+    assert.equal(harness.queuedEmails[0].recipient, "employee@example.test");
   }
 });
 
@@ -240,6 +275,7 @@ test("requires a rejection reason and records a valid rejection", async () => {
   assert.equal(result.rejectionReason, "Receipt does not match the amount.");
   assert.equal(harness.approvalHistory[0].action, "rejected");
   assert.equal(harness.notifications[0].type, "expense_rejected");
+  assert.equal(harness.queuedEmails[0].type, "expense_rejected");
 });
 
 test("requires and records a correction note", async () => {
@@ -261,6 +297,7 @@ test("requires and records a correction note", async () => {
   assert.equal(result.correctionNote, "Please add the business purpose.");
   assert.equal(harness.approvalHistory[0].action, "correction_requested");
   assert.equal(harness.notifications[0].type, "expense_correction_requested");
+  assert.equal(harness.queuedEmails[0].type, "expense_correction_requested");
 });
 
 test("escalates an expense and routes it to an elevated approver", async () => {
@@ -275,6 +312,7 @@ test("escalates an expense and routes it to an elevated approver", async () => {
   assert.equal(harness.approvalHistory[0].action, "escalated");
   assert.equal(harness.approvalHistory[0].comments, "Above my approval authority.");
   assert.equal(harness.notifications[0].type, "expense_escalated");
+  assert.equal(harness.queuedEmails[0].recipient, "approver@example.test");
   assert.equal(
     String(harness.notifications[0].recipientId),
     String(harness.higherApproverId),
@@ -297,6 +335,7 @@ test("leaves an escalation unassigned when elevated approvers are in another org
     String(harness.expense.employeeId),
   );
   assert.equal(harness.notifications[0].type, "expense_escalated");
+  assert.equal(harness.queuedEmails[0].recipient, "employee@example.test");
 });
 
 test("does not list another organization's unassigned escalations", async () => {
@@ -344,17 +383,23 @@ test("notifies employees when finance marks expenses paid or processed", async (
       String(harness.notifications[0].recipientId),
       String(harness.expense.employeeId),
     );
+    assert.equal(harness.queuedEmails[0].type, `expense_${status}`);
+    assert.equal(harness.queuedEmails[0].recipient, "employee@example.test");
   }
 });
 
 test("notification persistence failure does not fail an approval action", async () => {
-  const harness = createHarness({ notificationFailure: true });
+  const harness = createHarness({
+    notificationFailure: true,
+    emailFailure: true,
+  });
   const result = await harness.service.approveExpense(
     harness.user,
     String(harness.expense._id),
   );
   assert.equal(result.status, "approved");
   assert.equal(harness.notifications.length, 0);
+  assert.equal(harness.queuedEmails.length, 0);
 });
 
 test("admin cannot view another organization's expense or receipt", async () => {

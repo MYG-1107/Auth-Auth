@@ -29,6 +29,7 @@ function createExpenseService(expense, options = {}) {
   const history = [];
   const audits = [];
   const notifications = [];
+  const queuedEmails = [];
   const organizationModel = {
     findOne: () => queryResult(defaultOrganization),
     findById: id =>
@@ -46,8 +47,9 @@ function createExpenseService(expense, options = {}) {
   };
   const historyModel = {
     create: async entry => {
-      history.push(entry);
-      return entry;
+      const saved = { ...entry, _id: new Types.ObjectId() };
+      history.push(saved);
+      return saved;
     },
   };
   const auditLogModel = {
@@ -63,11 +65,25 @@ function createExpenseService(expense, options = {}) {
     },
   };
   const userModel = {
-    findById: () =>
-      queryResult({
-        organizationId: employeeOrganizationId,
-        managerId: manager._id,
-      }),
+    findById: id =>
+      queryResult(
+        String(id) === String(manager._id)
+          ? {
+              _id: manager._id,
+              email: "manager@example.test",
+              organizationId: employeeOrganizationId,
+            }
+          : {
+              organizationId: employeeOrganizationId,
+              managerId: manager._id,
+            },
+      ),
+  };
+  const emailOutboxService = {
+    sendExpenseNotificationEmail: async (recipient, type, data, eventId) => {
+      queuedEmails.push({ recipient, type, data, eventId });
+      return "outbox-id";
+    },
   };
   return {
     service: new ExpensesService(
@@ -77,6 +93,7 @@ function createExpenseService(expense, options = {}) {
       auditLogModel,
       notificationModel,
       userModel,
+      emailOutboxService,
     ),
     organization,
     defaultOrganization,
@@ -84,6 +101,7 @@ function createExpenseService(expense, options = {}) {
     history,
     audits,
     notifications,
+    queuedEmails,
   };
 }
 
@@ -177,6 +195,8 @@ test("notifies the assigned manager when an employee submits an expense", async 
     String(harness.notifications[0].recipientId),
     String(harness.manager._id),
   );
+  assert.equal(harness.queuedEmails[0].type, "expense_submitted");
+  assert.equal(harness.queuedEmails[0].recipient, "manager@example.test");
 });
 
 test("rejects creating an expense for an employee without an organization", async () => {
@@ -218,6 +238,7 @@ test("edits and resubmits an owned correction-requested expense with custom fiel
     },
   };
   const harness = createExpenseService(expense);
+  expense.organizationId = harness.organization._id;
   const updated = await harness.service.editAndResubmitExpense(
     {
       id: userId.toString(),
@@ -244,6 +265,8 @@ test("edits and resubmits an owned correction-requested expense with custom fiel
   ]);
   assert.equal(harness.history[0].action, "resubmitted");
   assert.equal(harness.notifications[0].type, "expense_resubmitted");
+  assert.equal(harness.queuedEmails[0].type, "expense_resubmitted");
+  assert.equal(harness.queuedEmails[0].recipient, "manager@example.test");
 });
 
 test("blocks editing approved, paid, and processed expenses", async () => {

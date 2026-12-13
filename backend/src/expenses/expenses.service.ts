@@ -33,6 +33,8 @@ import {
 } from './schemas/notification.schema';
 import { User, UserDocument } from '../auth/schemas/user.schema';
 import { PublicUser } from '../auth/auth.request';
+import { EmailOutboxService } from '../email/email-outbox.service';
+import { ExpenseEmailType } from '../email/email-outbox.schema';
 import { CreateExpenseDto, UpdateExpenseDto } from './dto/expense.dto';
 
 export interface UploadedReceiptFile {
@@ -40,6 +42,13 @@ export interface UploadedReceiptFile {
   mimetype: string;
   size: number;
   buffer: Buffer;
+}
+
+interface ExpenseNotificationEmail {
+  type: ExpenseEmailType;
+  actorName: string;
+  expenseTitle: string;
+  eventId: string;
 }
 
 @Injectable()
@@ -68,6 +77,7 @@ export class ExpensesService {
     private readonly notificationModel: Model<NotificationDocument>,
     @InjectModel(User.name)
     private readonly userModel: Model<UserDocument>,
+    private readonly emailOutboxService: EmailOutboxService,
   ) {}
 
   private async getOrCreateDefaultOrganization(): Promise<OrganizationDocument> {
@@ -350,7 +360,7 @@ export class ExpensesService {
     });
 
     if (nextStatus === 'pending') {
-      await this.historyModel.create({
+      const submittedHistory = await this.historyModel.create({
         organizationId: org._id,
         expenseId: created._id,
         actorId: employeeObjectId,
@@ -365,6 +375,11 @@ export class ExpensesService {
           expenseId: created._id,
           type: 'expense_submitted',
           message: `${user.name} submitted "${created.title}" (${created.currency} ${created.amount}) for review.`,
+        }, {
+          type: 'expense_submitted',
+          actorName: user.name,
+          expenseTitle: created.title,
+          eventId: submittedHistory._id.toString(),
         });
       }
     }
@@ -482,11 +497,38 @@ export class ExpensesService {
       Notification,
       'organizationId' | 'recipientId' | 'expenseId' | 'type' | 'message'
     >,
+    email: ExpenseNotificationEmail,
   ): Promise<void> {
     try {
       await this.notificationModel.create({ ...notification, isRead: false });
     } catch {
       this.logger.warn(`Failed to create ${notification.type} notification.`);
+    }
+
+    try {
+      const recipient = await this.userModel
+        .findById(notification.recipientId)
+        .select('email organizationId')
+        .exec();
+      if (
+        !recipient?.email ||
+        recipient.organizationId?.toString() !==
+          notification.organizationId.toString()
+      ) {
+        this.logger.warn(`Failed to queue ${email.type} email.`);
+        return;
+      }
+      await this.emailOutboxService.sendExpenseNotificationEmail(
+        recipient.email,
+        email.type,
+        {
+          actorName: email.actorName,
+          expenseTitle: email.expenseTitle,
+        },
+        email.eventId,
+      );
+    } catch {
+      this.logger.warn(`Failed to queue ${email.type} email.`);
     }
   }
 
@@ -573,7 +615,7 @@ export class ExpensesService {
       );
     }
 
-    await this.auditLogModel.create({
+    const auditEntry = await this.auditLogModel.create({
       organizationId,
       actorId: new Types.ObjectId(user.id),
       entityType: 'expense',
@@ -589,6 +631,11 @@ export class ExpensesService {
       expenseId: updated._id,
       type: `expense_${status}`,
       message: `Your expense "${updated.title}" was marked as ${status}.`,
+    }, {
+      type: `expense_${status}`,
+      actorName: user.name,
+      expenseTitle: updated.title,
+      eventId: auditEntry._id.toString(),
     });
 
     return updated;
@@ -751,9 +798,9 @@ export class ExpensesService {
     action: ApprovalAction,
     comments: string,
     ipAddress?: string,
-  ): Promise<void> {
+  ): Promise<string> {
     const actorId = new Types.ObjectId(user.id);
-    await this.historyModel.create({
+    const historyEntry = await this.historyModel.create({
       organizationId: expense.organizationId,
       expenseId: expense._id,
       actorId,
@@ -769,6 +816,7 @@ export class ExpensesService {
       metadata: { status: expense.status },
       ipAddress,
     });
+    return historyEntry._id.toString();
   }
 
   async approveExpense(
@@ -798,7 +846,7 @@ export class ExpensesService {
       status: 'approved',
       managerComments: '',
     });
-    await this.recordApprovalAction(
+    const eventId = await this.recordApprovalAction(
       updated,
       user,
       'approved',
@@ -813,6 +861,11 @@ export class ExpensesService {
       expenseId: updated._id,
       type: 'expense_approved',
       message: `${user.name} approved "${updated.title}".`,
+    }, {
+      type: 'expense_approved',
+      actorName: user.name,
+      expenseTitle: updated.title,
+      eventId,
     });
     return updated;
   }
@@ -834,13 +887,18 @@ export class ExpensesService {
       rejectionReason,
       managerComments: rejectionReason,
     });
-    await this.recordApprovalAction(updated, user, 'rejected', rejectionReason, ipAddress);
+    const eventId = await this.recordApprovalAction(updated, user, 'rejected', rejectionReason, ipAddress);
     await this.createNotificationSafely({
       organizationId: updated.organizationId,
       recipientId: updated.employeeId,
       expenseId: updated._id,
       type: 'expense_rejected',
       message: `${user.name} rejected "${updated.title}".`,
+    }, {
+      type: 'expense_rejected',
+      actorName: user.name,
+      expenseTitle: updated.title,
+      eventId,
     });
     return updated;
   }
@@ -862,7 +920,7 @@ export class ExpensesService {
       correctionNote,
       managerComments: correctionNote,
     });
-    await this.recordApprovalAction(
+    const eventId = await this.recordApprovalAction(
       updated,
       user,
       'correction_requested',
@@ -875,6 +933,11 @@ export class ExpensesService {
       expenseId: updated._id,
       type: 'expense_correction_requested',
       message: `${user.name} requested a correction to "${updated.title}".`,
+    }, {
+      type: 'expense_correction_requested',
+      actorName: user.name,
+      expenseTitle: updated.title,
+      eventId,
     });
     return updated;
   }
@@ -909,7 +972,7 @@ export class ExpensesService {
       escalationNote,
       managerComments: escalationNote,
     });
-    await this.recordApprovalAction(
+    const eventId = await this.recordApprovalAction(
       updated,
       user,
       'escalated',
@@ -922,6 +985,11 @@ export class ExpensesService {
       expenseId: updated._id,
       type: 'expense_escalated',
       message: `Expense "${updated.title}" was escalated for higher approval.`,
+    }, {
+      type: 'expense_escalated',
+      actorName: user.name,
+      expenseTitle: updated.title,
+      eventId,
     });
     return updated;
   }
@@ -1059,7 +1127,7 @@ export class ExpensesService {
     }
 
     if (targetStatus === 'pending') {
-      await this.historyModel.create({
+      const resubmittedHistory = await this.historyModel.create({
         organizationId: expense.organizationId,
         expenseId: expense._id,
         actorId: new Types.ObjectId(user.id),
@@ -1078,6 +1146,11 @@ export class ExpensesService {
           expenseId: expense._id,
           type: 'expense_resubmitted',
           message: `${user.name} resubmitted "${expense.title}" for approval.`,
+        }, {
+          type: 'expense_resubmitted',
+          actorName: user.name,
+          expenseTitle: expense.title,
+          eventId: resubmittedHistory._id.toString(),
         });
       }
     }
