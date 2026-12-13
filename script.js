@@ -11,6 +11,13 @@
   const expenseForm = document.getElementById("expense-form");
   const saveDraftButton = document.getElementById("save-draft-button");
   const toast = document.getElementById("toast");
+  const notificationsPanel = document.getElementById("notifications-panel");
+  const notificationList = document.getElementById("notification-list");
+  const notificationLoadMore = document.getElementById("notification-load-more");
+  const notificationMarkAll = document.getElementById("notification-mark-all");
+  const notificationToggleButtons = Array.from(
+    document.querySelectorAll(".notification-toggle"),
+  );
 
   const searchInput = document.getElementById("my-expenses-search");
   const statusFilterSelect = document.getElementById("my-expenses-status-filter");
@@ -40,6 +47,15 @@
   let financeLoading = true;
   let financeError = "";
   let financeCurrency = "INR";
+  let notifications = [];
+  let notificationUnreadCount = 0;
+  let notificationsPage = 0;
+  let notificationsTotalPages = 1;
+  let notificationsLoading = false;
+  let detailActivityPage = 0;
+  let detailActivityTotalPages = 1;
+  let detailActivityGeneration = 0;
+  let detailActivityLoading = false;
   const expandedFinanceEntities = new Set();
   const financeCategoryColors = ["#0f766e", "#10b981", "#34d399", "#6ee7b7", "#bbf7d0"];
   let expenseLookups = { categories: ["Travel", "Food", "Business"], suppliers: [], quotes: [], projects: [] };
@@ -65,6 +81,194 @@
       toast.classList.remove("show");
       window.setTimeout(() => { toast.hidden = true; }, 220);
     }, 3600);
+  }
+
+  function updateNotificationBadges(unreadCount) {
+    const count = Number.isFinite(Number(unreadCount))
+      ? Math.max(0, Number(unreadCount))
+      : 0;
+    notificationUnreadCount = count;
+    for (const id of [
+      "notification-unread-count",
+      "finance-notification-unread-count",
+    ]) {
+      const badge = document.getElementById(id);
+      badge.textContent = count > 99 ? "99+" : String(count);
+      badge.hidden = count === 0;
+    }
+    const label = count
+      ? `Notifications, ${count} unread`
+      : "Notifications";
+    notificationToggleButtons.forEach(button => {
+      button.setAttribute("aria-label", label);
+    });
+  }
+
+  async function refreshNotificationUnreadCount() {
+    if (!authenticatedUser) return;
+    try {
+      const res = await fetch(
+        `${getApiBaseUrl()}/api/v1/notifications/unread-count`,
+        { credentials: "include" },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || `Request failed (${res.status})`);
+      }
+      updateNotificationBadges(data.unreadCount);
+    } catch (error) {
+      showToast(`Could not load notification count: ${error.message}`);
+    }
+  }
+
+  function renderNotifications() {
+    notificationList.replaceChildren();
+    document.getElementById("notification-panel-summary").textContent =
+      notificationUnreadCount
+        ? `${notificationUnreadCount} unread`
+        : "You're all caught up";
+    notificationMarkAll.disabled = notificationUnreadCount === 0;
+    notificationMarkAll.setAttribute(
+      "aria-disabled",
+      String(notificationUnreadCount === 0),
+    );
+
+    if (!notifications.length) {
+      const empty = document.createElement("p");
+      empty.className = "notification-empty";
+      empty.textContent = "No notifications yet.";
+      notificationList.append(empty);
+    } else {
+      notifications.forEach(item => {
+        const row = document.createElement("article");
+        row.className = `notification-item${item.isRead ? "" : " is-unread"}`;
+        row.setAttribute("role", "listitem");
+
+        const copy = document.createElement("div");
+        copy.className = "notification-item-copy";
+        const message = document.createElement("p");
+        message.textContent = item.message || "You have a new update.";
+        const time = document.createElement("time");
+        time.dateTime = item.createdAt || "";
+        time.textContent = formatTimestamp(item.createdAt);
+        copy.append(message, time);
+        row.append(copy);
+
+        if (!item.isRead) {
+          const markRead = document.createElement("button");
+          markRead.className = "text-button";
+          markRead.type = "button";
+          markRead.textContent = "Mark read";
+          markRead.addEventListener("click", () => {
+            markNotificationAsRead(item._id);
+          });
+          row.append(markRead);
+        }
+        notificationList.append(row);
+      });
+    }
+    notificationLoadMore.hidden =
+      notificationsPage >= notificationsTotalPages;
+  }
+
+  async function loadNotifications(reset = false) {
+    if (!authenticatedUser || notificationsLoading) return;
+    const requestedPage = reset ? 1 : notificationsPage + 1;
+    notificationsLoading = true;
+    if (reset) {
+      notifications = [];
+      notificationsPage = 0;
+      notificationList.replaceChildren();
+      const loading = document.createElement("p");
+      loading.className = "notification-empty";
+      loading.textContent = "Loading notifications…";
+      notificationList.append(loading);
+    }
+    try {
+      const res = await fetch(
+        `${getApiBaseUrl()}/api/v1/notifications?page=${requestedPage}&limit=20`,
+        { credentials: "include" },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || `Request failed (${res.status})`);
+      }
+      const loaded = Array.isArray(data.notifications)
+        ? data.notifications
+        : [];
+      notifications = reset ? loaded : notifications.concat(loaded);
+      notificationsPage = requestedPage;
+      notificationsTotalPages = Number(data.totalPages) || 1;
+      renderNotifications();
+    } catch (error) {
+      notificationList.replaceChildren();
+      const message = document.createElement("p");
+      message.className = "notification-empty";
+      message.textContent = `Could not load notifications: ${error.message}`;
+      notificationList.append(message);
+      notificationLoadMore.hidden = true;
+    } finally {
+      notificationsLoading = false;
+    }
+  }
+
+  async function markNotificationAsRead(notificationId) {
+    try {
+      const res = await fetch(
+        `${getApiBaseUrl()}/api/v1/notifications/${encodeURIComponent(notificationId)}/read`,
+        { method: "PATCH", credentials: "include" },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || `Request failed (${res.status})`);
+      }
+      const wasUnread = notifications.some(
+        item => String(item._id) === String(notificationId) && !item.isRead,
+      );
+      notifications = notifications.map(item =>
+        String(item._id) === String(notificationId)
+          ? { ...item, isRead: true }
+          : item,
+      );
+      if (wasUnread) {
+        updateNotificationBadges(notificationUnreadCount - 1);
+      }
+      renderNotifications();
+      await refreshNotificationUnreadCount();
+    } catch (error) {
+      showToast(`Could not mark notification as read: ${error.message}`);
+    }
+  }
+
+  async function markAllNotificationsAsRead() {
+    try {
+      const res = await fetch(
+        `${getApiBaseUrl()}/api/v1/notifications/read-all`,
+        { method: "PATCH", credentials: "include" },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || `Request failed (${res.status})`);
+      }
+      notifications = notifications.map(item => ({ ...item, isRead: true }));
+      updateNotificationBadges(0);
+      renderNotifications();
+      await refreshNotificationUnreadCount();
+    } catch (error) {
+      showToast(`Could not mark notifications as read: ${error.message}`);
+    }
+  }
+
+  function toggleNotifications() {
+    const opening = notificationsPanel.hidden;
+    notificationsPanel.hidden = !opening;
+    notificationToggleButtons.forEach(button => {
+      button.setAttribute("aria-expanded", String(opening));
+    });
+    if (opening) {
+      void loadNotifications(true);
+      void refreshNotificationUnreadCount();
+    }
   }
 
   function escapeHtml(value) {
@@ -644,11 +848,20 @@
         roleSelect.hidden = true;
         document.querySelector(".role-preview-label").hidden = true;
         setRole(user.role);
+        void refreshNotificationUnreadCount();
       }
       if (user && user.name) {
         document.getElementById("sidebar-user-name").textContent = user.name;
         const firstName = user.name.split(" ")[0];
-        document.getElementById("greeting").innerHTML = `Good morning, ${escapeHtml(firstName)} <span class="wave">✦</span>`;
+        const greeting = document.getElementById("greeting");
+        greeting.replaceChildren();
+        const greetingName = document.createElement("span");
+        greetingName.textContent = `Good morning, ${firstName} `;
+        const greetingWave = document.createElement("span");
+        greetingWave.className = "wave";
+        greetingWave.setAttribute("aria-hidden", "true");
+        greetingWave.textContent = "✦";
+        greeting.append(greetingName, greetingWave);
         const initials = user.name
           .split(" ")
           .filter(Boolean)
@@ -1461,6 +1674,75 @@
   function closeDetailModal() {
     detailModal.hidden = true;
     activeDetailExpense = null;
+    detailActivityGeneration += 1;
+  }
+
+  function appendDetailField(container, label, value) {
+    const row = document.createElement("p");
+    const name = document.createElement("strong");
+    name.textContent = `${label}:`;
+    const content = document.createElement("span");
+    content.textContent = ` ${String(value ?? "—")}`;
+    row.append(name, content);
+    container.append(row);
+  }
+
+  function renderExpenseActivity(logs, reset) {
+    const list = document.getElementById("detail-activity-list");
+    const message = document.getElementById("detail-activity-message");
+    if (reset) list.replaceChildren();
+    logs.forEach(log => {
+      const item = document.createElement("li");
+      const action = String(log.action || "Activity recorded").replace(/_/g, " ");
+      item.textContent = `${action} · ${formatTimestamp(log.createdAt)}`;
+      list.append(item);
+    });
+    const hasActivity = list.childElementCount > 0;
+    message.textContent = hasActivity ? "" : "No activity recorded yet.";
+    message.hidden = hasActivity;
+    document.getElementById("detail-activity-load-more").hidden =
+      detailActivityPage >= detailActivityTotalPages;
+  }
+
+  async function loadExpenseActivity(expenseId, reset = false) {
+    if (!reset && detailActivityLoading) return;
+    const generation = reset ? ++detailActivityGeneration : detailActivityGeneration;
+    const requestedPage = reset ? 1 : detailActivityPage + 1;
+    detailActivityLoading = true;
+    const message = document.getElementById("detail-activity-message");
+    if (reset) {
+      detailActivityPage = 0;
+      detailActivityTotalPages = 1;
+      document.getElementById("detail-activity-list").replaceChildren();
+      document.getElementById("detail-activity-load-more").hidden = true;
+      message.textContent = "Loading activity…";
+      message.hidden = false;
+    }
+    try {
+      const res = await fetch(
+        `${getApiBaseUrl()}/api/v1/audit-logs?expenseId=${encodeURIComponent(expenseId)}&page=${requestedPage}&limit=20`,
+        { credentials: "include" },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || `Request failed (${res.status})`);
+      }
+      if (generation !== detailActivityGeneration) return;
+      const logs = Array.isArray(data.logs) ? data.logs : [];
+      detailActivityPage = requestedPage;
+      detailActivityTotalPages = Number(data.totalPages) || 0;
+      renderExpenseActivity(logs, reset);
+    } catch (error) {
+      if (generation === detailActivityGeneration) {
+        message.textContent = `Activity history could not be loaded: ${error.message}`;
+        message.hidden = false;
+        document.getElementById("detail-activity-load-more").hidden = true;
+      }
+    } finally {
+      if (generation === detailActivityGeneration) {
+        detailActivityLoading = false;
+      }
+    }
   }
 
   async function openReceipt(expenseId) {
@@ -1499,25 +1781,73 @@
       document.getElementById("detail-modal-subtitle").textContent =
         `Status: ${exp.status} · ${formatAmount(exp.amount, exp.currency)}`;
 
-      const historyHtml = history.length
-        ? `<ul>${history
-            .map(h => `<li><strong>${escapeHtml(h.action)}</strong> — ${escapeHtml(h.comments || "")} (${escapeHtml(formatDate(h.createdAt))})</li>`)
-            .join("")}</ul>`
-        : "<p>No workflow history entries yet.</p>";
+      const detailBody = document.getElementById("detail-modal-body");
+      detailBody.replaceChildren();
+      appendDetailField(detailBody, "Business purpose", exp.businessPurpose);
+      appendDetailField(
+        detailBody,
+        "Type / reference",
+        `${exp.expenseType || "reimbursable"} · ${exp.reference || "—"}`,
+      );
+      appendDetailField(
+        detailBody,
+        "Category / date",
+        `${exp.category} · ${formatDate(exp.expenseDate)}`,
+      );
+      appendDetailField(
+        detailBody,
+        "Supplier / project / quote",
+        `${exp.vendor || "—"} · ${exp.projectId || "—"} · ${exp.quoteId || "—"}`,
+      );
+      appendDetailField(detailBody, "Description", exp.description || "—");
+      appendDetailField(
+        detailBody,
+        "Manager comments",
+        exp.correctionNote || exp.managerComments || "None",
+      );
+      appendDetailField(
+        detailBody,
+        "Receipt",
+        exp.receipt?.originalName || "No receipt attached",
+      );
 
-      document.getElementById("detail-modal-body").innerHTML = `
-        <p><strong>Business purpose:</strong> ${escapeHtml(exp.businessPurpose)}</p>
-        <p><strong>Type / reference:</strong> ${escapeHtml(exp.expenseType || "reimbursable")} · ${escapeHtml(exp.reference || "—")}</p>
-        <p><strong>Category:</strong> ${escapeHtml(exp.category)} · <strong>Date:</strong> ${escapeHtml(formatDate(exp.expenseDate))}</p>
-        <p><strong>Supplier:</strong> ${escapeHtml(exp.vendor || "—")} · <strong>Project:</strong> ${escapeHtml(exp.projectId || "—")} · <strong>Quote:</strong> ${escapeHtml(exp.quoteId || "—")}</p>
-        <p><strong>Description:</strong> ${escapeHtml(exp.description || "—")}</p>
-        <p><strong>Manager comments:</strong> ${escapeHtml(exp.correctionNote || exp.managerComments || "None")}</p>
-        <div><strong>Custom fields:</strong>${Array.isArray(exp.customFields) && exp.customFields.length
-          ? `<ul>${exp.customFields.map(field => `<li>${escapeHtml(field.key)}: ${escapeHtml(field.value ?? "—")}</li>`).join("")}</ul>`
-          : "<p>None</p>"}</div>
-        <p><strong>Receipt:</strong> ${escapeHtml(exp.receipt?.originalName || "No receipt attached")}</p>
-        <div><strong>Approval &amp; submission history:</strong>${historyHtml}</div>
-      `;
+      const customFields = document.createElement("div");
+      const customFieldsTitle = document.createElement("strong");
+      customFieldsTitle.textContent = "Custom fields:";
+      customFields.append(customFieldsTitle);
+      if (Array.isArray(exp.customFields) && exp.customFields.length) {
+        const list = document.createElement("ul");
+        exp.customFields.forEach(field => {
+          const item = document.createElement("li");
+          item.textContent = `${String(field.key ?? "")}: ${String(field.value ?? "—")}`;
+          list.append(item);
+        });
+        customFields.append(list);
+      } else {
+        const empty = document.createElement("p");
+        empty.textContent = "None";
+        customFields.append(empty);
+      }
+      detailBody.append(customFields);
+
+      const historySection = document.createElement("div");
+      const historyTitle = document.createElement("strong");
+      historyTitle.textContent = "Approval & submission history:";
+      historySection.append(historyTitle);
+      if (history.length) {
+        const list = document.createElement("ul");
+        history.forEach(entry => {
+          const item = document.createElement("li");
+          item.textContent = `${String(entry.action || "")} — ${String(entry.comments || "")} (${formatDate(entry.createdAt)})`;
+          list.append(item);
+        });
+        historySection.append(list);
+      } else {
+        const empty = document.createElement("p");
+        empty.textContent = "No workflow history entries yet.";
+        historySection.append(empty);
+      }
+      detailBody.append(historySection);
 
       const receiptBtn = document.getElementById("detail-view-receipt-btn");
       receiptBtn.hidden = !(exp.receipt && exp.receipt.storageKey);
@@ -1530,6 +1860,7 @@
       );
 
       detailModal.hidden = false;
+      void loadExpenseActivity(exp._id, true);
     } catch (err) {
       showToast(err.message);
     }
@@ -1815,6 +2146,11 @@
       openReceipt(activeDetailExpense._id);
     }
   });
+  document.getElementById("detail-activity-load-more").addEventListener("click", () => {
+    if (activeDetailExpense && activeDetailExpense._id) {
+      void loadExpenseActivity(activeDetailExpense._id);
+    }
+  });
 
   document.getElementById("detail-edit-resubmit-btn").addEventListener("click", () => {
     if (activeDetailExpense) {
@@ -1832,6 +2168,10 @@
     if (event.key === "Escape") {
       accountMenuToggle.setAttribute("aria-expanded", "false");
       accountMenuPanel.hidden = true;
+      notificationsPanel.hidden = true;
+      notificationToggleButtons.forEach(button => {
+        button.setAttribute("aria-expanded", "false");
+      });
     }
     if (event.key === "Escape" && sidebar.classList.contains("open")) {
       sidebar.classList.remove("open");
@@ -1880,14 +2220,28 @@
     document.getElementById("finance-ledger-title").scrollIntoView({ behavior: "smooth", block: "start" });
   });
   document.getElementById("finance-export-action").addEventListener("click", exportFinanceLedger);
-  document.getElementById("finance-notifications").addEventListener("click", () => {
-    showToast("There are no unread finance notifications.");
+  notificationToggleButtons.forEach(button =>
+    button.addEventListener("click", toggleNotifications),
+  );
+  notificationMarkAll.addEventListener("click", markAllNotificationsAsRead);
+  notificationLoadMore.addEventListener("click", () => {
+    void loadNotifications();
   });
   document.getElementById("finance-avatar").addEventListener("click", () => {
     showToast(authenticatedUser ? `${authenticatedUser.name} · ${authenticatedUser.role}` : "ExpenseDesk account");
   });
 
   document.addEventListener("click", event => {
+    if (
+      !notificationsPanel.hidden &&
+      !notificationsPanel.contains(event.target) &&
+      !notificationToggleButtons.some(button => button.contains(event.target))
+    ) {
+      notificationsPanel.hidden = true;
+      notificationToggleButtons.forEach(button => {
+        button.setAttribute("aria-expanded", "false");
+      });
+    }
     const switcherMenu = document.getElementById("finance-switcher-menu");
     const switcherToggle = document.getElementById("finance-switcher-toggle");
     if (switcherMenu && !switcherMenu.hidden &&

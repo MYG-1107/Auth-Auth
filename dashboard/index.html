@@ -33,6 +33,16 @@
   <noscript><div class="noscript-auth-note">JavaScript is required to use the ExpenseDesk dashboard.</div></noscript>
   <div class="prototype-banner"><span class="banner-dot"></span>EXPENSE WORKSPACE<span class="banner-divider">·</span>Connected to backend API for employee claims, approvals &amp; receipts.</div>
   <div class="app-shell">
+    <section class="notification-panel" id="notifications-panel" aria-label="Notifications" hidden>
+      <header class="notification-panel-header">
+        <div><h2>Notifications</h2><p id="notification-panel-summary">Your latest updates</p></div>
+        <button class="text-button" id="notification-mark-all" type="button">Mark all read</button>
+      </header>
+      <div class="notification-list" id="notification-list" role="list" aria-live="polite">
+        <p class="notification-empty">Loading notifications…</p>
+      </div>
+      <button class="notification-load-more" id="notification-load-more" type="button" hidden>Load more</button>
+    </section>
     <aside class="sidebar" id="sidebar">
       <div class="brand">
         <a class="brand-link" href="#overview" aria-label="TechNova Solutions home" data-view="overview">
@@ -89,6 +99,9 @@
         <button class="mobile-menu" id="mobile-menu" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>
         <div class="breadcrumbs"><span>TechNova Solutions Ltd</span><b>/</b><strong id="breadcrumb-current">Dashboard</strong></div>
         <div class="topbar-right">
+          <button class="notification-toggle" id="notifications-toggle" type="button" aria-label="Notifications" aria-controls="notifications-panel" aria-expanded="false">
+            <span aria-hidden="true">♧</span><span class="notification-badge" id="notification-unread-count" hidden>0</span>
+          </button>
           <div class="account-menu-wrap">
             <button class="account-button" id="account-menu-toggle" type="button" aria-expanded="false" aria-controls="account-menu-panel">Account <span aria-hidden="true">⌄</span></button>
             <div class="account-menu-panel" id="account-menu-panel" hidden>
@@ -131,7 +144,9 @@
                 <select id="finance-org-selector" aria-label="Organization">
                   <option value="">Loading organization…</option>
                 </select>
-                <button class="finance-icon-button" id="finance-notifications" type="button" aria-label="Notifications">♧</button>
+                <button class="finance-icon-button notification-toggle" id="finance-notifications" type="button" aria-label="Notifications" aria-controls="notifications-panel" aria-expanded="false">
+                  <span aria-hidden="true">♧</span><span class="notification-badge" id="finance-notification-unread-count" hidden>0</span>
+                </button>
                 <button class="finance-avatar" id="finance-avatar" type="button" aria-label="Account">EM</button>
               </div>
             </header>
@@ -485,6 +500,12 @@
         <button class="modal-close" type="button" id="close-detail-modal" aria-label="Close details dialog">×</button>
       </div>
       <div id="detail-modal-body" class="detail-body"></div>
+      <section class="detail-activity" aria-labelledby="detail-activity-title">
+        <h3 id="detail-activity-title">Activity history</h3>
+        <p id="detail-activity-message" role="status">Loading activity…</p>
+        <ol id="detail-activity-list" class="detail-activity-list" aria-live="polite"></ol>
+        <button class="text-button" id="detail-activity-load-more" type="button" hidden>Load older activity</button>
+      </section>
       <div class="modal-actions">
         <button class="button button-secondary" type="button" id="detail-view-receipt-btn" hidden>View receipt</button>
         <button class="button button-primary" type="button" id="detail-edit-resubmit-btn" hidden>Edit &amp; resubmit</button>
