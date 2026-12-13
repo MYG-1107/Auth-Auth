@@ -8,6 +8,8 @@ export type ApprovalAction =
   | 'approved'
   | 'rejected'
   | 'changes_requested'
+  | 'correction_requested'
+  | 'escalated'
   | 'resubmitted';
 
 @Schema({ timestamps: true })
@@ -18,12 +20,20 @@ export class ApprovalHistory {
   @Prop({ type: Types.ObjectId, ref: 'Expense', required: true, index: true })
   expenseId!: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: 'User', required: true })
+  @Prop({ type: Types.ObjectId, ref: 'User', required: true, index: true })
   actorId!: Types.ObjectId;
 
   @Prop({
     type: String,
-    enum: ['submitted', 'approved', 'rejected', 'changes_requested', 'resubmitted'],
+    enum: [
+      'submitted',
+      'approved',
+      'rejected',
+      'changes_requested',
+      'correction_requested',
+      'escalated',
+      'resubmitted',
+    ],
     required: true,
   })
   action!: ApprovalAction;

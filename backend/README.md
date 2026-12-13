@@ -1,6 +1,6 @@
 # ExpenseDesk Authentication API
 
-NestJS API for the existing static ExpenseDesk frontend. This first backend increment implements account registration, email verification, login sessions, logout, session refresh, forgot-password and password-reset workflows.
+NestJS API for the static ExpenseDesk frontend. It implements account registration, email verification, login sessions, employee expense claims and receipts, and assigned-manager approval workflows with spending limits and audit history.
 
 ## Runtime
 
@@ -56,6 +56,22 @@ npm run start:dev
 
 The API is available at `http://localhost:3000/api/v1`. Health check: `GET /api/v1/health`.
 
+### Manager approval setup and tests
+
+Managers default to an INR 10,000 approval limit. After configuring `MONGODB_URI`, migrate existing manager records once:
+
+```bash
+npm run migrate:manager-limits
+```
+
+Run the API build and expense-form plus manager-approval service tests with:
+
+```bash
+npm test
+```
+
+The tests cover approval below and exactly at the limit, blocking above-limit and self-approval attempts, required rejection/correction notes, escalation routing and approval/audit history persistence.
+
 ## Frontend connection
 
 Update the public `apiBaseUrl` in the repository-root `auth-config.js` to the deployed API origin. It is currently set to `https://expensedesk-auth-api-ddsb.onrender.com`. Confirm this exactly matches the Render service's public URL before changing it. The URL is public configuration; the Resend API key must never be added there.
@@ -94,16 +110,36 @@ A configured sender address is not proof of email delivery. Verify the domain an
 | POST | `/auth/logout` | Validate CSRF token and revoke the session |
 | POST | `/auth/forgot-password` | Request password reset |
 | POST | `/auth/reset-password` | Consume reset token and change password |
+| POST | `/expenses` | Create an authenticated user's expense |
+| GET | `/expenses/my` | List the authenticated user's expenses |
+| GET | `/expenses/lookups` | Get expense categories and user-scoped supplier, quote and project values |
+| GET | `/expenses/approvals` | List the manager's assigned queue or elevated approver's escalation queue |
+| GET | `/expenses/approvals/history` | List the signed-in approver's decision history; accepts `?action=` filter |
+| POST | `/expenses/:id/approve` | Approve an eligible assigned/escalated expense |
+| POST | `/expenses/:id/reject` | Reject with a required `reason` |
+| POST | `/expenses/:id/request-correction` | Request changes with a required `note` |
+| POST | `/expenses/:id/escalate` | Escalate a manager-assigned expense with an optional `note` |
+| GET | `/expenses/:id` | Get expense details |
+| GET | `/expenses/:id/receipt` | Get an authorized expense receipt |
+| PATCH | `/expenses/:id` | Update and resubmit an expense |
 
 All routes use the `/api/v1` prefix.
+
+### Expense creation and editing
+
+The dashboard submits `POST /expenses` for new claims and `PATCH /expenses/:id` for drafts or expenses marked `CORRECTION_REQUESTED`. Both requests use multipart form data; receipt files are optional and limited to JPEG, PNG, WebP or PDF up to 10 MB. The API validates file contents, keeps receipts in private storage, and allows edits only to the owning employee while the expense is a draft or awaiting correction.
+
+Expenses store their type, reference, supplier/vendor, quote, project and up to 30 validated custom fields. No database migration is required for these optional Mongoose fields. The lookup route returns categories and values from that employee's prior expenses; separate supplier, quote and project catalog models are not currently implemented.
 
 ## Security and operational notes
 
 - Do not commit `.env` or paste API keys into issues, pull requests or chat.
 - Configure a Resend Sending Access key restricted to the verified sender domain.
 - Use HTTPS, exact CORS origins and secure cookies in production.
+- Receipt uploads are stored outside the static frontend root and served only through the authenticated, ownership-checked receipt route. The default local filesystem is not durable across ephemeral production deployments; configure private persistent/object storage before production use.
 - The default in-memory rate-limit storage is suitable only for a single API instance. Use shared throttler storage or gateway-level rate limiting before horizontal scaling.
 - MongoDB TTL indexes clean up expired records asynchronously; application queries also check expiry.
 - Configure Resend webhooks and delivery monitoring as a follow-up increment.
 - Role is server-assigned to `employee` during public registration. Never accept a role from the public registration form.
-- The dashboard still contains prototype/sample expense UI. Do not enter real employee or financial data until expense CRUD, tenant scoping, authorization and audit logging are implemented and reviewed.
+- Employee claims and approval decisions are persisted. Manager queue and decision routes enforce assignment, prevent self-approval, enforce the manager's database-backed limit and record decision/audit history. Elevated approvers can only act on escalated expenses routed to them or left unassigned.
+- Organization-specific tenant assignment and organization-wide finance reporting are not implemented. Receipt files use private local storage, which is not durable across ephemeral deployments; configure private persistent/object storage before production use.

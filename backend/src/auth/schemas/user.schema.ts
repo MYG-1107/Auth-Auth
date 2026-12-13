@@ -18,6 +18,12 @@ export class User {
   @Prop({ type: String, enum: ['employee', 'manager', 'finance', 'admin'], default: 'employee' })
   role!: UserRole;
 
+  @Prop({ type: Number, min: 0, default: 10_000 })
+  approvalLimit!: number;
+
+  @Prop({ type: String, uppercase: true, trim: true, maxlength: 3, default: 'INR' })
+  approvalLimitCurrency!: string;
+
   @Prop({ default: false })
   isEmailVerified!: boolean;
 

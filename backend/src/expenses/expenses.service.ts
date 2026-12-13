@@ -15,9 +15,12 @@ import {
 } from './schemas/organization.schema';
 import {
   Expense,
+  ExpenseCustomField,
   ExpenseDocument,
   ExpenseStatus,
+  ExpenseType,
 } from './schemas/expense.schema';
+import { ApprovalAction } from './schemas/approval-history.schema';
 import {
   ApprovalHistory,
   ApprovalHistoryDocument,
@@ -42,7 +45,11 @@ export interface UploadedReceiptFile {
 export class ExpensesService {
   // Stored outside web/public directories so direct static URLs do not exist
   private readonly receiptStorageDir = path.resolve(
-    process.cwd(),
+    __dirname,
+    '..',
+    '..',
+    '..',
+    '..',
     'private-receipts',
   );
 
@@ -90,6 +97,127 @@ export class ExpensesService {
     return manager?._id;
   }
 
+  private resolveReceiptPath(storageKey: string): string {
+    const fullPath = path.resolve(this.receiptStorageDir, storageKey);
+    const relativePath = path.relative(this.receiptStorageDir, fullPath);
+    if (
+      !relativePath ||
+      relativePath === '..' ||
+      relativePath.startsWith(`..${path.sep}`) ||
+      path.isAbsolute(relativePath)
+    ) {
+      throw new BadRequestException('Invalid receipt storage path.');
+    }
+    return fullPath;
+  }
+
+  private detectReceiptMimeType(buffer: Buffer): string | undefined {
+    if (buffer.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) {
+      return 'image/jpeg';
+    }
+    if (
+      buffer
+        .subarray(0, 8)
+        .equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+    ) {
+      return 'image/png';
+    }
+    if (
+      buffer.toString('ascii', 0, 4) === 'RIFF' &&
+      buffer.toString('ascii', 8, 12) === 'WEBP'
+    ) {
+      return 'image/webp';
+    }
+    if (buffer.toString('ascii', 0, 5) === '%PDF-') {
+      return 'application/pdf';
+    }
+    return undefined;
+  }
+
+  private normalizeCustomFields(
+    fields?: Record<string, unknown>[],
+  ): ExpenseCustomField[] {
+    if (fields === undefined) return [];
+    if (!Array.isArray(fields) || fields.length > 30) {
+      throw new BadRequestException('Custom fields must contain at most 30 entries.');
+    }
+
+    const seenKeys = new Set<string>();
+    return fields.map((field) => {
+      if (!field || typeof field !== 'object' || Array.isArray(field)) {
+        throw new BadRequestException('Each custom field must be an object.');
+      }
+
+      const key = field.key;
+      const type = field.type;
+      const rawValue = field.value;
+      if (typeof key !== 'string' || !key.trim() || key.trim().length > 80) {
+        throw new BadRequestException('Custom field names must be 1–80 characters.');
+      }
+      const normalizedKey = key.trim();
+      if (seenKeys.has(normalizedKey.toLowerCase())) {
+        throw new BadRequestException('Custom field names must be unique.');
+      }
+      seenKeys.add(normalizedKey.toLowerCase());
+
+      if (!['text', 'number', 'date', 'dropdown'].includes(String(type))) {
+        throw new BadRequestException('Custom field type is not supported.');
+      }
+
+      const optionsValue = field.options;
+      let options: string[] | undefined;
+      if (optionsValue !== undefined) {
+        if (
+          !Array.isArray(optionsValue) ||
+          optionsValue.length > 30 ||
+          optionsValue.some((option) => typeof option !== 'string')
+        ) {
+          throw new BadRequestException('Dropdown options must be a list of up to 30 strings.');
+        }
+        options = optionsValue.map((option) => option.trim()).filter(Boolean);
+      }
+
+      let value: string | number | undefined;
+      if (rawValue !== undefined && rawValue !== null && rawValue !== '') {
+        if (type === 'number') {
+          const numberValue = typeof rawValue === 'number' ? rawValue : Number(rawValue);
+          if (!Number.isFinite(numberValue)) {
+            throw new BadRequestException(`Custom field "${normalizedKey}" must be a valid number.`);
+          }
+          value = numberValue;
+        } else {
+          if (typeof rawValue !== 'string' || rawValue.length > 1000) {
+            throw new BadRequestException(
+              `Custom field "${normalizedKey}" must be a string of 1,000 characters or fewer.`,
+            );
+          }
+          if (type === 'date' && Number.isNaN(Date.parse(rawValue))) {
+            throw new BadRequestException(`Custom field "${normalizedKey}" must be a valid date.`);
+          }
+          if (type === 'dropdown' && options && !options.includes(rawValue)) {
+            throw new BadRequestException(
+              `Custom field "${normalizedKey}" must match one of its dropdown options.`,
+            );
+          }
+          value = rawValue;
+        }
+      }
+
+      if (type === 'dropdown' && !options?.length) {
+        throw new BadRequestException(
+          `Custom dropdown "${normalizedKey}" must have at least one option.`,
+        );
+      }
+
+      return {
+        key: normalizedKey,
+        type: type as ExpenseCustomField['type'],
+        value,
+        ...(type === 'dropdown' ? { options } : {}),
+      };
+    });
+  }
+
   private validateAndSaveReceipt(
     orgId: string,
     expenseId: string,
@@ -116,6 +244,11 @@ export class ExpensesService {
     if (file.size > maxBytes) {
       throw new BadRequestException('Receipt file size must be 10 MB or less.');
     }
+    if (this.detectReceiptMimeType(file.buffer) !== file.mimetype) {
+      throw new BadRequestException(
+        'Receipt file content does not match an allowed file type.',
+      );
+    }
 
     const extMap: Record<string, string> = {
       'image/jpeg': '.jpg',
@@ -136,12 +269,15 @@ export class ExpensesService {
       mimeType: file.mimetype,
       sizeBytes: file.size,
       writeFile: async () => {
-        const fullPath = path.resolve(this.receiptStorageDir, storageKey);
-        if (!fullPath.startsWith(this.receiptStorageDir)) {
-          throw new BadRequestException('Invalid receipt path.');
-        }
-        await fs.mkdir(path.dirname(fullPath), { recursive: true });
-        await fs.writeFile(fullPath, file.buffer);
+        const fullPath = this.resolveReceiptPath(storageKey);
+        await fs.mkdir(path.dirname(fullPath), {
+          recursive: true,
+          mode: 0o700,
+        });
+        await fs.writeFile(fullPath, file.buffer, {
+          flag: 'wx',
+          mode: 0o600,
+        });
       },
     };
   }
@@ -176,6 +312,13 @@ export class ExpensesService {
       employeeId: employeeObjectId,
       assignedManagerId: managerObjectId,
       title: dto.title.trim(),
+      vendor: dto.vendor?.trim() || '',
+      reference: dto.reference?.trim() || '',
+      expenseType: (dto.expenseType || 'reimbursable') as ExpenseType,
+      supplierId: dto.supplierId?.trim() || '',
+      quoteId: dto.quoteId?.trim() || '',
+      projectId: dto.projectId?.trim() || '',
+      customFields: this.normalizeCustomFields(dto.customFields),
       description: dto.description?.trim() || '',
       businessPurpose: dto.businessPurpose.trim(),
       category: dto.category,
@@ -252,6 +395,423 @@ export class ExpensesService {
     return this.expenseModel.find(query).sort({ createdAt: -1 }).lean().exec();
   }
 
+  async getExpenseLookups(user: PublicUser) {
+    const previousExpenses = await this.expenseModel
+      .find({ employeeId: new Types.ObjectId(user.id) })
+      .select('vendor supplierId quoteId projectId')
+      .lean()
+      .exec();
+    const uniqueValues = (values: Array<string | undefined>) =>
+      Array.from(new Set(values.map((value) => value?.trim()).filter(Boolean)));
+    const suppliers = new Map<string, { id: string; name: string }>();
+
+    for (const expense of previousExpenses) {
+      const name = expense.vendor?.trim();
+      if (name) {
+        const id = expense.supplierId?.trim() || '';
+        suppliers.set(name.toLowerCase(), { id, name });
+      }
+    }
+
+    return {
+      categories: ['Travel', 'Food', 'Business'],
+      suppliers: Array.from(suppliers.values()),
+      quotes: uniqueValues(previousExpenses.map((expense) => expense.quoteId)),
+      projects: uniqueValues(previousExpenses.map((expense) => expense.projectId)),
+    };
+  }
+
+  private async getCurrentApprover(user: PublicUser): Promise<UserDocument> {
+    if (!['manager', 'admin', 'finance'].includes(user.role)) {
+      throw new ForbiddenException('Only approvers can access this resource.');
+    }
+
+    const actor = await this.userModel.findById(user.id).exec();
+    if (!actor || !actor.isActive || actor.role !== user.role) {
+      throw new ForbiddenException('Your current account role cannot approve expenses.');
+    }
+    return actor;
+  }
+
+  private async getCurrentFinanceUser(user: PublicUser): Promise<UserDocument> {
+    if (!['finance', 'admin'].includes(user.role)) {
+      throw new ForbiddenException(
+        'Only Finance or Admin can access the finance dashboard.',
+      );
+    }
+
+    const actor = await this.userModel.findById(user.id).exec();
+    if (!actor || !actor.isActive || actor.role !== user.role) {
+      throw new ForbiddenException(
+        'Your current account role cannot manage finance expenses.',
+      );
+    }
+    return actor;
+  }
+
+  async listFinanceDashboard(user: PublicUser) {
+    await this.getCurrentFinanceUser(user);
+    const organization = await this.getOrCreateDefaultOrganization();
+    const expenses = await this.expenseModel
+      .find({ organizationId: organization._id })
+      .sort({ expenseDate: -1, createdAt: -1 })
+      .populate('employeeId', 'name email')
+      .lean()
+      .exec();
+
+    return {
+      organization: {
+        id: organization._id.toString(),
+        name: organization.name,
+        currency: (organization.defaultCurrency || 'INR').toUpperCase(),
+      },
+      expenses,
+    };
+  }
+
+  async markFinanceExpenseStatus(
+    user: PublicUser,
+    expenseId: string,
+    status: 'paid' | 'processed',
+    ipAddress?: string,
+  ): Promise<ExpenseDocument> {
+    const actor = await this.getCurrentFinanceUser(user);
+    if (!Types.ObjectId.isValid(expenseId)) {
+      throw new BadRequestException('Invalid expense ID.');
+    }
+
+    const organization = await this.getOrCreateDefaultOrganization();
+    const id = new Types.ObjectId(expenseId);
+    const expense = await this.expenseModel
+      .findOne({ _id: id, organizationId: organization._id })
+      .exec();
+    if (!expense) {
+      throw new NotFoundException('Expense not found in your organization.');
+    }
+    if (expense.status !== 'approved') {
+      throw new BadRequestException(
+        `Only approved expenses can be marked as ${status}.`,
+      );
+    }
+
+    const updated = await this.expenseModel
+      .findOneAndUpdate(
+        { _id: id, organizationId: organization._id, status: 'approved' },
+        { $set: { status } },
+        { new: true },
+      )
+      .exec();
+    if (!updated) {
+      throw new BadRequestException(
+        'The expense status changed before this finance action could be applied.',
+      );
+    }
+
+    await this.auditLogModel.create({
+      organizationId: organization._id,
+      actorId: new Types.ObjectId(user.id),
+      entityType: 'expense',
+      entityId: updated._id,
+      action: `marked_${status}`,
+      metadata: { previousStatus: 'approved', newStatus: status },
+      ipAddress,
+    });
+
+    return updated;
+  }
+
+  async listApprovalQueue(user: PublicUser) {
+    const actor = await this.getCurrentApprover(user);
+    const userId = new Types.ObjectId(user.id);
+    const expensesQuery =
+      actor.role === 'manager'
+        ? this.expenseModel.find({ assignedManagerId: userId, status: 'pending' })
+        : this.expenseModel.find({
+            status: 'escalated',
+            $or: [
+              { escalatedTo: userId },
+              { escalatedTo: { $exists: false } },
+            ],
+          });
+    const expenses = await expensesQuery
+      .sort({ createdAt: -1 })
+      .populate('employeeId', 'name email')
+      .lean()
+      .exec();
+
+    return {
+      approvalLimit:
+        actor.role === 'manager' ? Number(actor.approvalLimit ?? 10_000) : null,
+      approvalLimitCurrency:
+        actor.role === 'manager'
+          ? (actor.approvalLimitCurrency || 'INR').toUpperCase()
+          : null,
+      expenses,
+    };
+  }
+
+  async listApprovalHistory(user: PublicUser, action?: string) {
+    await this.getCurrentApprover(user);
+    const allowedActions = [
+      'approved',
+      'rejected',
+      'correction_requested',
+      'changes_requested',
+      'escalated',
+    ];
+    if (action && action !== 'all' && !allowedActions.includes(action)) {
+      throw new BadRequestException('Invalid approval history filter.');
+    }
+
+    const query = {
+      actorId: new Types.ObjectId(user.id),
+      ...(action && action !== 'all' ? { action: action as ApprovalAction } : {}),
+    };
+
+    return this.historyModel
+      .find(query)
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .populate({
+        path: 'expenseId',
+        select: 'title vendor amount currency category expenseDate status employeeId',
+        populate: { path: 'employeeId', select: 'name email' },
+      })
+      .lean()
+      .exec();
+  }
+
+  private async getExpenseForApproval(
+    user: PublicUser,
+    actor: UserDocument,
+    expenseId: string,
+  ): Promise<ExpenseDocument> {
+    if (!Types.ObjectId.isValid(expenseId)) {
+      throw new BadRequestException('Invalid expense ID.');
+    }
+
+    const expense = await this.expenseModel.findById(expenseId).exec();
+    if (!expense) {
+      throw new NotFoundException('Expense not found.');
+    }
+    if (expense.employeeId.toString() === user.id) {
+      throw new ForbiddenException('You cannot act as approver on your own expense.');
+    }
+
+    if (actor.role === 'manager') {
+      if (expense.assignedManagerId?.toString() !== user.id) {
+        throw new ForbiddenException('This expense is not assigned to you.');
+      }
+      if (expense.status !== 'pending') {
+        throw new BadRequestException('Only pending expenses can be reviewed.');
+      }
+    } else {
+      if (expense.status !== 'escalated') {
+        throw new BadRequestException('Only escalated expenses can be reviewed here.');
+      }
+      if (expense.escalatedTo && expense.escalatedTo.toString() !== user.id) {
+        throw new ForbiddenException('This escalation is assigned to another approver.');
+      }
+    }
+
+    return expense;
+  }
+
+  private async updateApprovalState(
+    user: PublicUser,
+    actor: UserDocument,
+    expense: ExpenseDocument,
+    updates: Partial<Expense>,
+  ): Promise<ExpenseDocument> {
+    const actorId = new Types.ObjectId(user.id);
+    const update = { $set: updates };
+    const options = { returnDocument: 'after' as const, runValidators: true };
+    const updated =
+      actor.role === 'manager'
+        ? await this.expenseModel
+            .findOneAndUpdate<ExpenseDocument>(
+              {
+                _id: expense._id,
+                employeeId: { $ne: actorId },
+                status: expense.status,
+                assignedManagerId: actorId,
+              },
+              update,
+              options,
+            )
+            .exec()
+        : await this.expenseModel
+            .findOneAndUpdate<ExpenseDocument>(
+              {
+                _id: expense._id,
+                employeeId: { $ne: actorId },
+                status: 'escalated',
+                $or: expense.escalatedTo
+                  ? [{ escalatedTo: actorId }]
+                  : [{ escalatedTo: { $exists: false } }],
+              },
+              update,
+              options,
+            )
+            .exec();
+    if (!updated) {
+      throw new BadRequestException('This expense is no longer available for review.');
+    }
+    return updated;
+  }
+
+  private async recordApprovalAction(
+    expense: ExpenseDocument,
+    user: PublicUser,
+    action: ApprovalAction,
+    comments: string,
+    ipAddress?: string,
+  ): Promise<void> {
+    const actorId = new Types.ObjectId(user.id);
+    await this.historyModel.create({
+      organizationId: expense.organizationId,
+      expenseId: expense._id,
+      actorId,
+      action,
+      comments,
+    });
+    await this.auditLogModel.create({
+      organizationId: expense.organizationId,
+      actorId,
+      entityType: 'expense',
+      entityId: expense._id,
+      action: `expense_${action}`,
+      metadata: { status: expense.status },
+      ipAddress,
+    });
+  }
+
+  async approveExpense(
+    user: PublicUser,
+    expenseId: string,
+    ipAddress?: string,
+  ): Promise<ExpenseDocument> {
+    const actor = await this.getCurrentApprover(user);
+    const expense = await this.getExpenseForApproval(user, actor, expenseId);
+
+    if (actor.role === 'manager') {
+      const approvalLimit = Number(actor.approvalLimit ?? 10_000);
+      const approvalCurrency = (actor.approvalLimitCurrency || 'INR').toUpperCase();
+      if (expense.currency.toUpperCase() !== approvalCurrency) {
+        throw new BadRequestException(
+          `This expense is in ${expense.currency}, but your approval limit is in ${approvalCurrency}. Escalate it instead.`,
+        );
+      }
+      if (expense.amount > approvalLimit) {
+        throw new BadRequestException(
+          `This expense exceeds your ${approvalCurrency} ${approvalLimit} approval limit. Escalate it instead.`,
+        );
+      }
+    }
+
+    const updated = await this.updateApprovalState(user, actor, expense, {
+      status: 'approved',
+      managerComments: '',
+    });
+    await this.recordApprovalAction(
+      updated,
+      user,
+      'approved',
+      actor.role === 'manager'
+        ? `Approved within the ${actor.approvalLimitCurrency || 'INR'} ${actor.approvalLimit ?? 10_000} limit.`
+        : 'Approved by an elevated approver after escalation.',
+      ipAddress,
+    );
+    return updated;
+  }
+
+  async rejectExpense(
+    user: PublicUser,
+    expenseId: string,
+    reason: string,
+    ipAddress?: string,
+  ): Promise<ExpenseDocument> {
+    const rejectionReason = reason.trim();
+    if (!rejectionReason || rejectionReason.length > 1000) {
+      throw new BadRequestException('A rejection reason of 1,000 characters or fewer is required.');
+    }
+    const actor = await this.getCurrentApprover(user);
+    const expense = await this.getExpenseForApproval(user, actor, expenseId);
+    const updated = await this.updateApprovalState(user, actor, expense, {
+      status: 'rejected',
+      rejectionReason,
+      managerComments: rejectionReason,
+    });
+    await this.recordApprovalAction(updated, user, 'rejected', rejectionReason, ipAddress);
+    return updated;
+  }
+
+  async requestExpenseCorrection(
+    user: PublicUser,
+    expenseId: string,
+    note: string,
+    ipAddress?: string,
+  ): Promise<ExpenseDocument> {
+    const correctionNote = note.trim();
+    if (!correctionNote || correctionNote.length > 1000) {
+      throw new BadRequestException('A correction note of 1,000 characters or fewer is required.');
+    }
+    const actor = await this.getCurrentApprover(user);
+    const expense = await this.getExpenseForApproval(user, actor, expenseId);
+    const updated = await this.updateApprovalState(user, actor, expense, {
+      status: 'correction_requested',
+      correctionNote,
+      managerComments: correctionNote,
+    });
+    await this.recordApprovalAction(
+      updated,
+      user,
+      'correction_requested',
+      correctionNote,
+      ipAddress,
+    );
+    return updated;
+  }
+
+  async escalateExpense(
+    user: PublicUser,
+    expenseId: string,
+    note = '',
+    ipAddress?: string,
+  ): Promise<ExpenseDocument> {
+    const escalationNote = note.trim();
+    if (escalationNote.length > 1000) {
+      throw new BadRequestException('Escalation note must be 1,000 characters or fewer.');
+    }
+    const actor = await this.getCurrentApprover(user);
+    if (actor.role !== 'manager') {
+      throw new ForbiddenException('Only the assigned manager can escalate this expense.');
+    }
+    const expense = await this.getExpenseForApproval(user, actor, expenseId);
+    const higherApprover = await this.userModel
+      .findOne({
+        _id: { $ne: new Types.ObjectId(user.id) },
+        role: { $in: ['admin', 'finance'] },
+        isActive: true,
+      })
+      .select('_id')
+      .exec();
+    const updated = await this.updateApprovalState(user, actor, expense, {
+      status: 'escalated',
+      escalatedTo: higherApprover?._id,
+      escalationNote,
+      managerComments: escalationNote,
+    });
+    await this.recordApprovalAction(
+      updated,
+      user,
+      'escalated',
+      escalationNote || 'Escalated for higher approval.',
+      ipAddress,
+    );
+    return updated;
+  }
+
   async getExpenseDetails(user: PublicUser, expenseId: string) {
     if (!Types.ObjectId.isValid(expenseId)) {
       throw new BadRequestException('Invalid expense ID.');
@@ -267,18 +827,39 @@ export class ExpensesService {
       expense.assignedManagerId &&
       expense.assignedManagerId.toString() === user.id;
     const isAdmin = user.role === 'admin';
+    const isFinanceInOrganization =
+      user.role === 'finance' &&
+      expense.organizationId.toString() ===
+        (await this.getOrCreateDefaultOrganization())._id.toString();
+    const isAssignedEscalationApprover =
+      expense.status === 'escalated' &&
+      ['admin', 'finance'].includes(user.role) &&
+      (!expense.escalatedTo || expense.escalatedTo.toString() === user.id);
 
-    if (!isOwner && !isAssignedManager && !isAdmin) {
+    if (
+      !isOwner &&
+      !isAssignedManager &&
+      !isAdmin &&
+      !isFinanceInOrganization &&
+      !isAssignedEscalationApprover
+    ) {
       throw new ForbiddenException('You do not have access to this expense.');
     }
 
     const history = await this.historyModel
       .find({ expenseId: expense._id })
       .sort({ createdAt: 1 })
+      .populate('actorId', 'name role')
       .lean()
       .exec();
 
-    return { expense, history };
+    const employee = await this.userModel
+      .findById(expense.employeeId)
+      .select('name email')
+      .lean()
+      .exec();
+
+    return { expense, employee, history };
   }
 
   async editAndResubmitExpense(
@@ -301,15 +882,31 @@ export class ExpensesService {
       throw new ForbiddenException('You can only edit your own expenses.');
     }
 
-    if (expense.status !== 'draft' && expense.status !== 'changes_requested') {
+    if (
+      expense.status !== 'draft' &&
+      expense.status !== 'changes_requested' &&
+      expense.status !== 'correction_requested'
+    ) {
       throw new BadRequestException(
         `Expenses with status "${expense.status}" cannot be edited or resubmitted.`,
       );
     }
 
     const previousStatus = expense.status;
+    const previousReceiptKey = expense.receipt?.storageKey;
 
     if (dto.title !== undefined) expense.title = dto.title.trim();
+    if (dto.vendor !== undefined) expense.vendor = dto.vendor.trim();
+    if (dto.reference !== undefined) expense.reference = dto.reference.trim();
+    if (dto.expenseType !== undefined) {
+      expense.expenseType = dto.expenseType as ExpenseType;
+    }
+    if (dto.supplierId !== undefined) expense.supplierId = dto.supplierId.trim();
+    if (dto.quoteId !== undefined) expense.quoteId = dto.quoteId.trim();
+    if (dto.projectId !== undefined) expense.projectId = dto.projectId.trim();
+    if (dto.customFields !== undefined) {
+      expense.customFields = this.normalizeCustomFields(dto.customFields);
+    }
     if (dto.description !== undefined) expense.description = dto.description.trim();
     if (dto.businessPurpose !== undefined) {
       expense.businessPurpose = dto.businessPurpose.trim();
@@ -337,15 +934,28 @@ export class ExpensesService {
         };
       }
     }
+    if (!file && dto.removeReceipt && expense.receipt?.storageKey) {
+      expense.receipt = undefined;
+    }
 
     const targetStatus: ExpenseStatus =
       dto.resubmitAs === 'draft' ? 'draft' : 'pending';
     expense.status = targetStatus;
     if (targetStatus === 'pending') {
       expense.managerComments = '';
+      expense.correctionNote = '';
+      expense.rejectionReason = '';
+      expense.escalationNote = '';
+      expense.escalatedTo = undefined;
     }
 
     await expense.save();
+    if (
+      previousReceiptKey &&
+      (file || (dto.removeReceipt && !expense.receipt?.storageKey))
+    ) {
+      await fs.rm(this.resolveReceiptPath(previousReceiptKey), { force: true });
+    }
 
     if (targetStatus === 'pending') {
       await this.historyModel.create({
@@ -353,7 +963,10 @@ export class ExpensesService {
         expenseId: expense._id,
         actorId: new Types.ObjectId(user.id),
         action:
-          previousStatus === 'changes_requested' ? 'resubmitted' : 'submitted',
+          previousStatus === 'changes_requested' ||
+          previousStatus === 'correction_requested'
+            ? 'resubmitted'
+            : 'submitted',
         comments: 'Updated and submitted expense for review.',
       });
 
@@ -397,8 +1010,22 @@ export class ExpensesService {
       expense.assignedManagerId &&
       expense.assignedManagerId.toString() === user.id;
     const isAdmin = user.role === 'admin';
+    const isFinanceInOrganization =
+      user.role === 'finance' &&
+      expense.organizationId.toString() ===
+        (await this.getOrCreateDefaultOrganization())._id.toString();
+    const isAssignedEscalationApprover =
+      expense.status === 'escalated' &&
+      ['admin', 'finance'].includes(user.role) &&
+      (!expense.escalatedTo || expense.escalatedTo.toString() === user.id);
 
-    if (!isOwner && !isAssignedManager && !isAdmin) {
+    if (
+      !isOwner &&
+      !isAssignedManager &&
+      !isAdmin &&
+      !isFinanceInOrganization &&
+      !isAssignedEscalationApprover
+    ) {
       throw new ForbiddenException(
         'You are not authorized to view this receipt.',
       );
@@ -408,13 +1035,7 @@ export class ExpensesService {
       throw new NotFoundException('No receipt attached to this expense.');
     }
 
-    const fullPath = path.resolve(
-      this.receiptStorageDir,
-      expense.receipt.storageKey,
-    );
-    if (!fullPath.startsWith(this.receiptStorageDir)) {
-      throw new ForbiddenException('Invalid receipt storage path.');
-    }
+    const fullPath = this.resolveReceiptPath(expense.receipt.storageKey);
 
     try {
       await fs.access(fullPath);

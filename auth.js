@@ -5,6 +5,7 @@
   const form = document.querySelector("[data-auth-form]");
   const alertBox = document.querySelector("[data-auth-alert]");
   const demoEntry = document.querySelector("[data-demo-entry]");
+  const resendVerificationButton = document.querySelector("[data-resend-verification]");
 
   function showMessage(message, type = "error") {
     if (!alertBox) return;
@@ -254,7 +255,11 @@
           } catch (error) {
             // Session storage is optional; the server session cookie is authoritative.
           }
-          window.location.assign(new URL("../dashboard/", window.location.href).toString());
+          const role = result.user && result.user.role;
+          const destination = ["manager", "finance", "admin"].includes(role)
+            ? "../dashboard/?view=approvals"
+            : "../dashboard/?action=new-expense";
+          window.location.assign(new URL(destination, window.location.href).toString());
           return;
         }
 
@@ -279,6 +284,38 @@
           submitButton.disabled = false;
           submitButton.removeAttribute("aria-busy");
         }
+      }
+    });
+  }
+
+  if (resendVerificationButton) {
+    resendVerificationButton.addEventListener("click", async () => {
+      const signupForm = document.querySelector('[data-auth-form="signup"]');
+      const emailControl = signupForm && field(signupForm, "email");
+      const email = emailControl && "value" in emailControl
+        ? String(emailControl.value || "").trim()
+        : "";
+
+      if (!email || (emailControl && emailControl.validity.typeMismatch)) {
+        showMessage("Enter the email address you used to register.", "error");
+        if (emailControl && typeof emailControl.focus === "function") {
+          emailControl.focus();
+        }
+        return;
+      }
+
+      resendVerificationButton.disabled = true;
+      showMessage("Requesting a verification email…", "info");
+      try {
+        const result = await apiRequest("resendVerification", { email });
+        showMessage(
+          result.message || "If the account needs verification, a verification email will be sent.",
+          "success"
+        );
+      } catch (error) {
+        showMessage(error.message || "Unable to request a verification email. Please try again.", "error");
+      } finally {
+        resendVerificationButton.disabled = false;
       }
     });
   }

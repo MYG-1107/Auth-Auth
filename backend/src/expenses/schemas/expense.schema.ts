@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types } from 'mongoose';
+import { HydratedDocument, Schema as MongooseSchema, Types } from 'mongoose';
 
 export type ExpenseDocument = HydratedDocument<Expense>;
 
@@ -9,7 +9,26 @@ export type ExpenseStatus =
   | 'pending'
   | 'approved'
   | 'rejected'
-  | 'changes_requested';
+  | 'changes_requested'
+  | 'correction_requested'
+  | 'escalated'
+  | 'paid'
+  | 'processed';
+
+export type ExpenseType =
+  | 'reimbursable'
+  | 'corporate_card'
+  | 'mileage'
+  | 'per_diem';
+
+export type ExpenseCustomFieldType = 'text' | 'number' | 'date' | 'dropdown';
+
+export interface ExpenseCustomField {
+  key: string;
+  type: ExpenseCustomFieldType;
+  value?: string | number;
+  options?: string[];
+}
 
 @Schema({ _id: false })
 export class ReceiptInfo {
@@ -36,11 +55,39 @@ export class Expense {
   @Prop({ type: Types.ObjectId, ref: 'User', required: true, index: true })
   employeeId!: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: 'User' })
+  @Prop({ type: Types.ObjectId, ref: 'User', index: true })
   assignedManagerId?: Types.ObjectId;
+
+  @Prop({ type: Types.ObjectId, ref: 'User', index: true })
+  escalatedTo?: Types.ObjectId;
 
   @Prop({ required: true, trim: true, maxlength: 140 })
   title!: string;
+
+  @Prop({ trim: true, maxlength: 200, default: '' })
+  vendor!: string;
+
+  @Prop({ type: String, trim: true, maxlength: 200, default: '' })
+  reference!: string;
+
+  @Prop({
+    type: String,
+    enum: ['reimbursable', 'corporate_card', 'mileage', 'per_diem'],
+    default: 'reimbursable',
+  })
+  expenseType!: ExpenseType;
+
+  @Prop({ type: String, trim: true, maxlength: 100, default: '' })
+  supplierId!: string;
+
+  @Prop({ type: String, trim: true, maxlength: 100, default: '' })
+  quoteId!: string;
+
+  @Prop({ type: String, trim: true, maxlength: 100, default: '' })
+  projectId!: string;
+
+  @Prop({ type: [MongooseSchema.Types.Mixed], default: [] })
+  customFields!: ExpenseCustomField[];
 
   @Prop({ trim: true, maxlength: 1000, default: '' })
   description!: string;
@@ -65,7 +112,17 @@ export class Expense {
 
   @Prop({
     type: String,
-    enum: ['draft', 'pending', 'approved', 'rejected', 'changes_requested'],
+    enum: [
+      'draft',
+      'pending',
+      'approved',
+      'rejected',
+      'changes_requested',
+      'correction_requested',
+      'escalated',
+      'paid',
+      'processed',
+    ],
     default: 'pending',
     index: true,
   })
@@ -73,6 +130,15 @@ export class Expense {
 
   @Prop({ type: String, trim: true, maxlength: 1000, default: '' })
   managerComments!: string;
+
+  @Prop({ type: String, trim: true, maxlength: 1000, default: '' })
+  correctionNote!: string;
+
+  @Prop({ type: String, trim: true, maxlength: 1000, default: '' })
+  rejectionReason!: string;
+
+  @Prop({ type: String, trim: true, maxlength: 1000, default: '' })
+  escalationNote!: string;
 }
 
 export const ExpenseSchema = SchemaFactory.createForClass(Expense);

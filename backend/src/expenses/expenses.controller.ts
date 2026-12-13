@@ -3,6 +3,8 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -20,6 +22,11 @@ import { SessionAuthGuard } from '../auth/session-auth.guard';
 import { AuthenticatedRequest } from '../auth/auth.request';
 import { ExpensesService, UploadedReceiptFile } from './expenses.service';
 import { CreateExpenseDto, UpdateExpenseDto } from './dto/expense.dto';
+import {
+  EscalateExpenseDto,
+  RejectExpenseDto,
+  RequestCorrectionDto,
+} from './dto/approval.dto';
 
 const receiptUploadInterceptor = FileInterceptor('receipt', {
   storage: memoryStorage(),
@@ -28,7 +35,7 @@ const receiptUploadInterceptor = FileInterceptor('receipt', {
   },
 });
 
-@Controller('api/expenses')
+@Controller('expenses')
 @UseGuards(SessionAuthGuard)
 export class ExpensesController {
   constructor(private readonly expensesService: ExpensesService) {}
@@ -38,6 +45,131 @@ export class ExpensesController {
       throw new BadRequestException('Authenticated user context is missing.');
     }
     return req.authenticated.user;
+  }
+
+  @Get('approvals')
+  async listApprovalQueue(@Req() req: AuthenticatedRequest) {
+    return this.expensesService.listApprovalQueue(
+      this.requireAuthenticatedUser(req),
+    );
+  }
+
+  @Get('lookups')
+  async getExpenseLookups(@Req() req: AuthenticatedRequest) {
+    return this.expensesService.getExpenseLookups(
+      this.requireAuthenticatedUser(req),
+    );
+  }
+
+  @Get('approvals/history')
+  async listApprovalHistory(
+    @Req() req: AuthenticatedRequest,
+    @Query('action') action?: string,
+  ) {
+    return {
+      history: await this.expensesService.listApprovalHistory(
+        this.requireAuthenticatedUser(req),
+        action,
+      ),
+    };
+  }
+
+  @Post(':id/approve')
+  @HttpCode(HttpStatus.OK)
+  async approveExpense(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+  ) {
+    return {
+      expense: await this.expensesService.approveExpense(
+        this.requireAuthenticatedUser(req),
+        id,
+        req.ip,
+      ),
+    };
+  }
+
+  @Post(':id/reject')
+  @HttpCode(HttpStatus.OK)
+  async rejectExpense(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() dto: RejectExpenseDto,
+  ) {
+    return {
+      expense: await this.expensesService.rejectExpense(
+        this.requireAuthenticatedUser(req),
+        id,
+        dto.reason,
+        req.ip,
+      ),
+    };
+  }
+
+  @Post(':id/request-correction')
+  @HttpCode(HttpStatus.OK)
+  async requestCorrection(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() dto: RequestCorrectionDto,
+  ) {
+    return {
+      expense: await this.expensesService.requestExpenseCorrection(
+        this.requireAuthenticatedUser(req),
+        id,
+        dto.note,
+        req.ip,
+      ),
+    };
+  }
+
+  @Post(':id/escalate')
+  @HttpCode(HttpStatus.OK)
+  async escalateExpense(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() dto: EscalateExpenseDto = new EscalateExpenseDto(),
+  ) {
+    return {
+      expense: await this.expensesService.escalateExpense(
+        this.requireAuthenticatedUser(req),
+        id,
+        dto.note,
+        req.ip,
+      ),
+    };
+  }
+
+  @Post(':id/mark-paid')
+  @HttpCode(HttpStatus.OK)
+  async markExpensePaid(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+  ) {
+    return {
+      expense: await this.expensesService.markFinanceExpenseStatus(
+        this.requireAuthenticatedUser(req),
+        id,
+        'paid',
+        req.ip,
+      ),
+    };
+  }
+
+  @Post(':id/mark-processed')
+  @HttpCode(HttpStatus.OK)
+  async markExpenseProcessed(
+    @Req() req: AuthenticatedRequest,
+    @Param('id') id: string,
+  ) {
+    return {
+      expense: await this.expensesService.markFinanceExpenseStatus(
+        this.requireAuthenticatedUser(req),
+        id,
+        'processed',
+        req.ip,
+      ),
+    };
   }
 
   @Post()
@@ -71,6 +203,13 @@ export class ExpensesController {
     return { expenses };
   }
 
+  @Get('finance/dashboard')
+  async getFinanceDashboard(@Req() req: AuthenticatedRequest) {
+    return this.expensesService.listFinanceDashboard(
+      this.requireAuthenticatedUser(req),
+    );
+  }
+
   @Get(':id/receipt')
   async getReceipt(
     @Req() req: AuthenticatedRequest,
@@ -84,6 +223,8 @@ export class ExpensesController {
     );
 
     res.setHeader('Content-Type', receipt.mimeType);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader(
       'Content-Disposition',
       `inline; filename="${encodeURIComponent(receipt.originalName)}"`,
