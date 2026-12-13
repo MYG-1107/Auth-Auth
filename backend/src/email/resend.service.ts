@@ -21,6 +21,7 @@ export class ResendEmailService {
     email: string,
     name: string,
     verificationUrl: string,
+    idempotencyKey?: string,
   ): Promise<string> {
     const safeName = this.escapeHtml(name);
     const html = this.emailLayout(
@@ -30,14 +31,20 @@ export class ResendEmailService {
       '<p>This link expires in 24 hours and can only be used once.</p>',
     );
 
-    return this.send(email, 'Verify your ExpenseDesk email', html,
-      'Hello ' + name + ', verify your email: ' + verificationUrl);
+    return this.send(
+      email,
+      'Verify your ExpenseDesk email',
+      html,
+      'Hello ' + name + ', verify your email: ' + verificationUrl,
+      idempotencyKey,
+    );
   }
 
   async sendPasswordResetEmail(
     email: string,
     name: string,
     resetUrl: string,
+    idempotencyKey?: string,
   ): Promise<string> {
     const safeName = this.escapeHtml(name);
     const html = this.emailLayout(
@@ -47,11 +54,20 @@ export class ResendEmailService {
       '<p>This link expires in 30 minutes and can only be used once. If you did not request this, you can ignore this email.</p>',
     );
 
-    return this.send(email, 'Reset your ExpenseDesk password', html,
-      'Hello ' + name + ', reset your password: ' + resetUrl);
+    return this.send(
+      email,
+      'Reset your ExpenseDesk password',
+      html,
+      'Hello ' + name + ', reset your password: ' + resetUrl,
+      idempotencyKey,
+    );
   }
 
-  async sendWelcomeEmail(email: string, name: string): Promise<string> {
+  async sendWelcomeEmail(
+    email: string,
+    name: string,
+    idempotencyKey?: string,
+  ): Promise<string> {
     const html = this.emailLayout(
       'Welcome to ExpenseDesk',
       '<p>Hello ' + this.escapeHtml(name) + ',</p>' +
@@ -59,8 +75,13 @@ export class ResendEmailService {
       '<p>Keep your account credentials private. ExpenseDesk will never ask you to share your password by email.</p>',
     );
 
-    return this.send(email, 'Welcome to ExpenseDesk', html,
-      'Hello ' + name + ', your email has been verified. You can now sign in to ExpenseDesk.');
+    return this.send(
+      email,
+      'Welcome to ExpenseDesk',
+      html,
+      'Hello ' + name + ', your email has been verified. You can now sign in to ExpenseDesk.',
+      idempotencyKey,
+    );
   }
 
   private async send(
@@ -68,6 +89,7 @@ export class ResendEmailService {
     subject: string,
     html: string,
     text: string,
+    idempotencyKey?: string,
   ): Promise<string> {
     try {
       const { data, error } = await this.resend.emails.send({
@@ -76,7 +98,7 @@ export class ResendEmailService {
         subject,
         html,
         text,
-      });
+      }, idempotencyKey ? { idempotencyKey } : undefined);
 
       if (error || !data?.id) {
         this.logger.error('Resend did not accept the transactional email.');

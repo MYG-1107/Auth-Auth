@@ -13,7 +13,10 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 import { Model, Types } from 'mongoose';
-import { ResendEmailService } from '../email/resend.service';
+import {
+  EmailOutboxService,
+  EmailOutboxUnavailableError,
+} from '../email/email-outbox.service';
 import { EmailDto, LoginDto, RegisterDto, ResetPasswordDto } from './dto/auth.dto';
 import { AuthenticatedSession, PublicUser } from './auth.request';
 import { User } from './schemas/user.schema';
@@ -25,6 +28,8 @@ const GENERIC_FORGOT_MESSAGE =
   'If an eligible account exists for that address, a password reset email will be sent.';
 const GENERIC_VERIFY_MESSAGE =
   'If the account needs verification, a verification email will be sent.';
+const GENERIC_REGISTER_MESSAGE =
+  'If this address can be registered, a verification email will be sent.';
 
 @Injectable()
 export class AuthService {
@@ -38,7 +43,7 @@ export class AuthService {
     @InjectModel(PasswordResetToken.name)
     private readonly passwordResetTokens: Model<PasswordResetToken>,
     @InjectModel(Session.name) private readonly sessions: Model<Session>,
-    private readonly emailService: ResendEmailService,
+    private readonly emailService: EmailOutboxService,
     private readonly config: ConfigService,
   ) {
     this.frontendBaseUrl = config.getOrThrow<string>('FRONTEND_BASE_URL').replace(/\/+$/, '');
@@ -53,9 +58,7 @@ export class AuthService {
     const existing = await this.users.exists({ email });
     if (existing) {
       // Do not reveal whether an email address is already registered.
-      return {
-        message: 'If this address can be registered, a verification email will be sent.',
-      };
+      return { message: GENERIC_REGISTER_MESSAGE };
     }
 
     const passwordHash = await argon2.hash(dto.password, {
@@ -74,17 +77,20 @@ export class AuthService {
       });
     } catch (error) {
       if ((error as { code?: number })?.code === 11000) {
-        return {
-          message: 'If this address can be registered, a verification email will be sent.',
-        };
+        return { message: GENERIC_REGISTER_MESSAGE };
       }
       throw error;
     }
 
-    await this.sendNewVerification(user);
-    return {
-      message: 'Your account has been created. Check your inbox for the verification link.',
-    };
+    try {
+      await this.sendNewVerification(user);
+    } catch (error) {
+      if (!(error instanceof EmailOutboxUnavailableError)) {
+        throw error;
+      }
+      this.logger.warn('A verification email could not be queued after signup.');
+    }
+    return { message: GENERIC_REGISTER_MESSAGE };
   }
 
   async verifyEmail(token: string): Promise<{ message: string }> {
@@ -167,6 +173,7 @@ export class AuthService {
           user.email,
           user.name,
           resetUrl,
+          expiresAt,
         );
       } catch {
         // Keep the public response identical for existing and unknown email addresses.
@@ -395,6 +402,7 @@ export class AuthService {
       user.email,
       user.name,
       verificationUrl,
+      expiresAt,
     );
   }
 
