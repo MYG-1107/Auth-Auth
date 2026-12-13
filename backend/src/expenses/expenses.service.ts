@@ -78,23 +78,16 @@ export class ExpensesService {
     return this.organizationModel.create({
       name: 'Default Organization',
       slug: 'default-org',
-      defaultCurrency: 'USD',
+      defaultCurrency: 'INR',
       isActive: true,
     });
   }
 
-  private async findDefaultManagerId(
-    excludeUserId: Types.ObjectId,
+  private async findAssignedManagerId(
+    userId: string,
   ): Promise<Types.ObjectId | undefined> {
-    const manager = await this.userModel
-      .findOne({
-        _id: { $ne: excludeUserId },
-        role: { $in: ['manager', 'admin'] },
-        isActive: true,
-      })
-      .select('_id')
-      .exec();
-    return manager?._id;
+    const employee = await this.userModel.findById(userId).select('managerId').exec();
+    return employee?.managerId;
   }
 
   private resolveReceiptPath(storageKey: string): string {
@@ -290,7 +283,10 @@ export class ExpensesService {
   ) {
     const org = await this.getOrCreateDefaultOrganization();
     const employeeObjectId = new Types.ObjectId(user.id);
-    const managerObjectId = await this.findDefaultManagerId(employeeObjectId);
+    const managerObjectId = await this.findAssignedManagerId(user.id);
+    if (dto.status !== 'draft' && !managerObjectId) {
+      throw new BadRequestException('No manager is assigned to you. Ask an admin to assign one.');
+    }
 
     const expenseId = new Types.ObjectId();
     const receiptPrep = this.validateAndSaveReceipt(
@@ -940,6 +936,12 @@ export class ExpensesService {
 
     const targetStatus: ExpenseStatus =
       dto.resubmitAs === 'draft' ? 'draft' : 'pending';
+    if (targetStatus === 'pending' && !expense.assignedManagerId) {
+      expense.assignedManagerId = await this.findAssignedManagerId(user.id);
+      if (!expense.assignedManagerId) {
+        throw new BadRequestException('No manager is assigned to you. Ask an admin to assign one.');
+      }
+    }
     expense.status = targetStatus;
     if (targetStatus === 'pending') {
       expense.managerComments = '';
