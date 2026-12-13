@@ -7,10 +7,6 @@ import {
 } from './schemas/organization.schema';
 import { Expense, ExpenseSchema } from './schemas/expense.schema';
 import {
-  ApprovalPolicy,
-  ApprovalPolicySchema,
-} from './schemas/approval-policy.schema';
-import {
   ApprovalHistory,
   ApprovalHistorySchema,
 } from './schemas/approval-history.schema';
@@ -28,7 +24,6 @@ import { ExpensesService } from './expenses.service';
     MongooseModule.forFeature([
       { name: Organization.name, schema: OrganizationSchema },
       { name: Expense.name, schema: ExpenseSchema },
-      { name: ApprovalPolicy.name, schema: ApprovalPolicySchema },
       { name: ApprovalHistory.name, schema: ApprovalHistorySchema },
       { name: AuditLog.name, schema: AuditLogSchema },
       { name: Notification.name, schema: NotificationSchema },

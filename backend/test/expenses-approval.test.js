@@ -8,6 +8,9 @@ function queryResult(value) {
     select() {
       return this;
     },
+    lean() {
+      return this;
+    },
     exec: async () => value,
   };
 }
@@ -16,27 +19,41 @@ function createHarness(options = {}) {
   const managerId = new Types.ObjectId();
   const employeeId = options.employeeId || new Types.ObjectId();
   const higherApproverId = new Types.ObjectId();
+  const organizationId = options.organizationId || new Types.ObjectId();
+  const actorOrganizationId =
+    options.actorOrganizationId === undefined
+      ? organizationId
+      : options.actorOrganizationId;
+  const expenseOrganizationId =
+    options.expenseOrganizationId || organizationId;
+  const higherApproverOrganizationId =
+    options.higherApproverOrganizationId === undefined
+      ? expenseOrganizationId
+      : options.higherApproverOrganizationId;
+  const actorRole = options.actorRole || "manager";
   const actor = {
     _id: managerId,
-    role: "manager",
+    role: actorRole,
     isActive: true,
+    organizationId: actorOrganizationId,
     approvalLimit: options.approvalLimit ?? 10_000,
     approvalLimitCurrency: options.approvalLimitCurrency || "INR",
   };
   const user = {
     id: String(managerId),
-    role: "manager",
+    role: actorRole,
     name: "Test Manager",
     email: "manager@example.test",
   };
   const expense = {
     _id: new Types.ObjectId(),
-    organizationId: new Types.ObjectId(),
+    organizationId: expenseOrganizationId,
     employeeId,
     assignedManagerId: options.assignedManagerId || managerId,
     amount: options.amount ?? 5_000,
     currency: options.currency || "INR",
     status: options.status || "pending",
+    escalatedTo: options.escalatedTo,
     title: "Test expense",
     save: async function save() {
       return this;
@@ -59,18 +76,56 @@ function createHarness(options = {}) {
   };
   const userModel = {
     findById: id => queryResult(String(id) === String(managerId) ? actor : null),
-    findOne: () =>
+    findOne: filter =>
       queryResult(
-        options.noHigherApprover
+        options.noHigherApprover ||
+          String(filter.organizationId) !==
+            String(higherApproverOrganizationId) ||
+          (options.higherApproverRole &&
+            !filter.role.$in.includes(options.higherApproverRole))
           ? null
-          : { _id: higherApproverId, role: "finance", isActive: true },
+          : {
+              _id: higherApproverId,
+              role: options.higherApproverRole || "finance",
+              isActive: true,
+              organizationId: higherApproverOrganizationId,
+            },
       ),
   };
   const expenseModel = {
     findById: () => queryResult(expense),
+    findOne: filter =>
+      queryResult(
+        String(filter.organizationId) === String(expense.organizationId) &&
+          String(filter._id) === String(expense._id)
+          ? expense
+          : null,
+      ),
+    find: filter => ({
+      sort() {
+        return this;
+      },
+      populate() {
+        return this;
+      },
+      lean() {
+        return this;
+      },
+      exec: async () =>
+        String(filter.organizationId) === String(expense.organizationId) &&
+        filter.status === expense.status
+          ? [expense]
+          : [],
+    }),
     findOneAndUpdate: (filter, update) => ({
       exec: async () => {
         if (String(filter._id) !== String(expense._id)) return null;
+        if (
+          filter.organizationId &&
+          String(filter.organizationId) !== String(expense.organizationId)
+        ) {
+          return null;
+        }
         if (filter.status !== expense.status) return null;
         if (filter.employeeId.$ne.toString() === expense.employeeId.toString()) return null;
         if (
@@ -85,7 +140,18 @@ function createHarness(options = {}) {
     }),
   };
   const service = new ExpensesService(
-    {},
+    {
+      findById: id =>
+        queryResult(
+          String(id) === String(organizationId)
+            ? {
+                _id: organizationId,
+                name: "Test Organization",
+                defaultCurrency: "INR",
+              }
+            : null,
+        ),
+    },
     expenseModel,
     historyModel,
     auditLogModel,
@@ -98,6 +164,7 @@ function createHarness(options = {}) {
     user,
     expense,
     managerId,
+    organizationId,
     higherApproverId,
     approvalHistory,
     auditEntries,
@@ -183,6 +250,85 @@ test("escalates an expense and routes it to an elevated approver", async () => {
   assert.equal(String(result.escalatedTo), String(harness.higherApproverId));
   assert.equal(harness.approvalHistory[0].action, "escalated");
   assert.equal(harness.approvalHistory[0].comments, "Above my approval authority.");
+});
+
+test("leaves an escalation unassigned when elevated approvers are in another organization", async () => {
+  const harness = createHarness({
+    amount: 12_000,
+    higherApproverOrganizationId: new Types.ObjectId(),
+  });
+  const result = await harness.service.escalateExpense(
+    harness.user,
+    String(harness.expense._id),
+  );
+  assert.equal(result.status, "escalated");
+  assert.equal(result.escalatedTo, undefined);
+});
+
+test("does not list another organization's unassigned escalations", async () => {
+  const harness = createHarness({
+    actorRole: "finance",
+    actorOrganizationId: new Types.ObjectId(),
+    status: "escalated",
+  });
+  const result = await harness.service.listApprovalQueue(harness.user);
+  assert.deepEqual(result.expenses, []);
+});
+
+test("finance dashboard and finance actions stay within the actor's organization", async () => {
+  const harness = createHarness({
+    actorRole: "admin",
+    expenseOrganizationId: new Types.ObjectId(),
+  });
+  const dashboard = await harness.service.listFinanceDashboard(harness.user);
+  assert.equal(dashboard.organization.id, String(harness.organizationId));
+  assert.deepEqual(dashboard.expenses, []);
+  await assert.rejects(
+    harness.service.markFinanceExpenseStatus(
+      harness.user,
+      String(harness.expense._id),
+      "paid",
+    ),
+    error => error.getStatus() === 404,
+  );
+});
+
+test("admin cannot view another organization's expense or receipt", async () => {
+  const harness = createHarness({
+    actorRole: "admin",
+    actorOrganizationId: new Types.ObjectId(),
+    status: "escalated",
+  });
+  harness.expense.employeeId = new Types.ObjectId(harness.user.id);
+  await assert.rejects(
+    harness.service.getExpenseDetails(
+      harness.user,
+      String(harness.expense._id),
+    ),
+    error => error.getStatus() === 403,
+  );
+  await assert.rejects(
+    harness.service.getAuthorizedReceiptFile(
+      harness.user,
+      String(harness.expense._id),
+    ),
+    error => error.getStatus() === 403,
+  );
+});
+
+test("admin cannot approve another organization's escalation", async () => {
+  const harness = createHarness({
+    actorRole: "admin",
+    actorOrganizationId: new Types.ObjectId(),
+    status: "escalated",
+  });
+  await assert.rejects(
+    harness.service.approveExpense(
+      harness.user,
+      String(harness.expense._id),
+    ),
+    error => error.getStatus() === 403,
+  );
 });
 
 test("records the approving actor, decision, timestamp, and audit event", async () => {

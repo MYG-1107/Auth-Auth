@@ -281,9 +281,23 @@ export class ExpensesService {
     file?: UploadedReceiptFile,
     ipAddress?: string,
   ) {
-    const org = await this.getOrCreateDefaultOrganization();
+    const employee = await this.userModel
+      .findById(user.id)
+      .select('organizationId managerId')
+      .exec();
+    if (!employee?.organizationId) {
+      throw new BadRequestException(
+        'Your account is not assigned to an organization. Ask an admin to assign one.',
+      );
+    }
+    const org = await this.organizationModel
+      .findById(employee.organizationId)
+      .exec();
+    if (!org) {
+      throw new NotFoundException('Your organization could not be found.');
+    }
     const employeeObjectId = new Types.ObjectId(user.id);
-    const managerObjectId = await this.findAssignedManagerId(user.id);
+    const managerObjectId = employee.managerId;
     if (dto.status !== 'draft' && !managerObjectId) {
       throw new BadRequestException('No manager is assigned to you. Ask an admin to assign one.');
     }
@@ -422,9 +436,13 @@ export class ExpensesService {
       throw new ForbiddenException('Only approvers can access this resource.');
     }
 
+    return this.getCurrentUser(user);
+  }
+
+  private async getCurrentUser(user: PublicUser): Promise<UserDocument> {
     const actor = await this.userModel.findById(user.id).exec();
     if (!actor || !actor.isActive || actor.role !== user.role) {
-      throw new ForbiddenException('Your current account role cannot approve expenses.');
+      throw new ForbiddenException('Your current account role cannot access this resource.');
     }
     return actor;
   }
@@ -436,20 +454,58 @@ export class ExpensesService {
       );
     }
 
-    const actor = await this.userModel.findById(user.id).exec();
-    if (!actor || !actor.isActive || actor.role !== user.role) {
+    return this.getCurrentUser(user);
+  }
+
+  private getActorOrganizationId(actor: UserDocument): Types.ObjectId {
+    if (!actor.organizationId) {
       throw new ForbiddenException(
-        'Your current account role cannot manage finance expenses.',
+        'Your account is not associated with an organization.',
       );
     }
-    return actor;
+    return actor.organizationId;
+  }
+
+  private isInOrganization(
+    actor: UserDocument,
+    organizationId: Types.ObjectId,
+  ): boolean {
+    return Boolean(
+      actor.organizationId &&
+        actor.organizationId.toString() === organizationId.toString(),
+    );
+  }
+
+  private canAccessExpense(
+    actor: UserDocument,
+    expense: Pick<Expense, 'organizationId' | 'employeeId' | 'assignedManagerId'>,
+  ): boolean {
+    const sameOrganization = this.isInOrganization(
+      actor,
+      expense.organizationId,
+    );
+    if (!sameOrganization) {
+      return false;
+    }
+    return (
+      actor._id.toString() === expense.employeeId.toString() ||
+      (actor.role === 'manager' &&
+        expense.assignedManagerId?.toString() === actor._id.toString()) ||
+      ['finance', 'admin'].includes(actor.role)
+    );
   }
 
   async listFinanceDashboard(user: PublicUser) {
-    await this.getCurrentFinanceUser(user);
-    const organization = await this.getOrCreateDefaultOrganization();
+    const actor = await this.getCurrentFinanceUser(user);
+    const organizationId = this.getActorOrganizationId(actor);
+    const organization = await this.organizationModel
+      .findById(organizationId)
+      .exec();
+    if (!organization) {
+      throw new NotFoundException('Organization not found.');
+    }
     const expenses = await this.expenseModel
-      .find({ organizationId: organization._id })
+      .find({ organizationId })
       .sort({ expenseDate: -1, createdAt: -1 })
       .populate('employeeId', 'name email')
       .lean()
@@ -472,14 +528,14 @@ export class ExpensesService {
     ipAddress?: string,
   ): Promise<ExpenseDocument> {
     const actor = await this.getCurrentFinanceUser(user);
+    const organizationId = this.getActorOrganizationId(actor);
     if (!Types.ObjectId.isValid(expenseId)) {
       throw new BadRequestException('Invalid expense ID.');
     }
 
-    const organization = await this.getOrCreateDefaultOrganization();
     const id = new Types.ObjectId(expenseId);
     const expense = await this.expenseModel
-      .findOne({ _id: id, organizationId: organization._id })
+      .findOne({ _id: id, organizationId })
       .exec();
     if (!expense) {
       throw new NotFoundException('Expense not found in your organization.');
@@ -492,7 +548,7 @@ export class ExpensesService {
 
     const updated = await this.expenseModel
       .findOneAndUpdate(
-        { _id: id, organizationId: organization._id, status: 'approved' },
+        { _id: id, organizationId, status: 'approved' },
         { $set: { status } },
         { new: true },
       )
@@ -504,7 +560,7 @@ export class ExpensesService {
     }
 
     await this.auditLogModel.create({
-      organizationId: organization._id,
+      organizationId,
       actorId: new Types.ObjectId(user.id),
       entityType: 'expense',
       entityId: updated._id,
@@ -518,11 +574,17 @@ export class ExpensesService {
 
   async listApprovalQueue(user: PublicUser) {
     const actor = await this.getCurrentApprover(user);
+    const organizationId = this.getActorOrganizationId(actor);
     const userId = new Types.ObjectId(user.id);
     const expensesQuery =
       actor.role === 'manager'
-        ? this.expenseModel.find({ assignedManagerId: userId, status: 'pending' })
+        ? this.expenseModel.find({
+            organizationId,
+            assignedManagerId: userId,
+            status: 'pending',
+          })
         : this.expenseModel.find({
+            organizationId,
             status: 'escalated',
             $or: [
               { escalatedTo: userId },
@@ -590,6 +652,9 @@ export class ExpensesService {
     if (!expense) {
       throw new NotFoundException('Expense not found.');
     }
+    if (!this.isInOrganization(actor, expense.organizationId)) {
+      throw new ForbiddenException('This expense is not in your organization.');
+    }
     if (expense.employeeId.toString() === user.id) {
       throw new ForbiddenException('You cannot act as approver on your own expense.');
     }
@@ -628,6 +693,7 @@ export class ExpensesService {
             .findOneAndUpdate<ExpenseDocument>(
               {
                 _id: expense._id,
+                organizationId: expense.organizationId,
                 employeeId: { $ne: actorId },
                 status: expense.status,
                 assignedManagerId: actorId,
@@ -640,6 +706,7 @@ export class ExpensesService {
             .findOneAndUpdate<ExpenseDocument>(
               {
                 _id: expense._id,
+                organizationId: expense.organizationId,
                 employeeId: { $ne: actorId },
                 status: 'escalated',
                 $or: expense.escalatedTo
@@ -787,6 +854,7 @@ export class ExpensesService {
     const higherApprover = await this.userModel
       .findOne({
         _id: { $ne: new Types.ObjectId(user.id) },
+        organizationId: expense.organizationId,
         role: { $in: ['admin', 'finance'] },
         isActive: true,
       })
@@ -813,32 +881,13 @@ export class ExpensesService {
       throw new BadRequestException('Invalid expense ID.');
     }
 
+    const actor = await this.getCurrentUser(user);
     const expense = await this.expenseModel.findById(expenseId).lean().exec();
     if (!expense) {
       throw new NotFoundException('Expense not found.');
     }
 
-    const isOwner = expense.employeeId.toString() === user.id;
-    const isAssignedManager =
-      expense.assignedManagerId &&
-      expense.assignedManagerId.toString() === user.id;
-    const isAdmin = user.role === 'admin';
-    const isFinanceInOrganization =
-      user.role === 'finance' &&
-      expense.organizationId.toString() ===
-        (await this.getOrCreateDefaultOrganization())._id.toString();
-    const isAssignedEscalationApprover =
-      expense.status === 'escalated' &&
-      ['admin', 'finance'].includes(user.role) &&
-      (!expense.escalatedTo || expense.escalatedTo.toString() === user.id);
-
-    if (
-      !isOwner &&
-      !isAssignedManager &&
-      !isAdmin &&
-      !isFinanceInOrganization &&
-      !isAssignedEscalationApprover
-    ) {
+    if (!this.canAccessExpense(actor, expense)) {
       throw new ForbiddenException('You do not have access to this expense.');
     }
 
@@ -1002,32 +1051,13 @@ export class ExpensesService {
       throw new BadRequestException('Invalid expense ID.');
     }
 
+    const actor = await this.getCurrentUser(user);
     const expense = await this.expenseModel.findById(expenseId).lean().exec();
     if (!expense) {
       throw new NotFoundException('Expense not found.');
     }
 
-    const isOwner = expense.employeeId.toString() === user.id;
-    const isAssignedManager =
-      expense.assignedManagerId &&
-      expense.assignedManagerId.toString() === user.id;
-    const isAdmin = user.role === 'admin';
-    const isFinanceInOrganization =
-      user.role === 'finance' &&
-      expense.organizationId.toString() ===
-        (await this.getOrCreateDefaultOrganization())._id.toString();
-    const isAssignedEscalationApprover =
-      expense.status === 'escalated' &&
-      ['admin', 'finance'].includes(user.role) &&
-      (!expense.escalatedTo || expense.escalatedTo.toString() === user.id);
-
-    if (
-      !isOwner &&
-      !isAssignedManager &&
-      !isAdmin &&
-      !isFinanceInOrganization &&
-      !isAssignedEscalationApprover
-    ) {
+    if (!this.canAccessExpense(actor, expense)) {
       throw new ForbiddenException(
         'You are not authorized to view this receipt.',
       );

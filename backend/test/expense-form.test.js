@@ -15,14 +15,26 @@ function queryResult(value) {
   };
 }
 
-function createExpenseService(expense) {
+function createExpenseService(expense, options = {}) {
   const organization = { _id: new Types.ObjectId(), defaultCurrency: "INR" };
+  const defaultOrganization = {
+    _id: new Types.ObjectId(),
+    defaultCurrency: "USD",
+  };
   const manager = { _id: new Types.ObjectId() };
+  const employeeOrganizationId =
+    options.employeeOrganizationId === undefined
+      ? organization._id
+      : options.employeeOrganizationId;
   const history = [];
   const audits = [];
   const organizationModel = {
-    findOne: () => queryResult(organization),
-    create: async () => organization,
+    findOne: () => queryResult(defaultOrganization),
+    findById: id =>
+      queryResult(
+        String(id) === String(organization._id) ? organization : null,
+      ),
+    create: async () => defaultOrganization,
   };
   const expenseModel = {
     create: async values => {
@@ -45,7 +57,11 @@ function createExpenseService(expense) {
   };
   const notificationModel = { create: async entry => entry };
   const userModel = {
-    findById: () => queryResult({ managerId: manager._id }),
+    findById: () =>
+      queryResult({
+        organizationId: employeeOrganizationId,
+        managerId: manager._id,
+      }),
   };
   return {
     service: new ExpensesService(
@@ -57,6 +73,7 @@ function createExpenseService(expense) {
       userModel,
     ),
     organization,
+    defaultOrganization,
     history,
     audits,
   };
@@ -105,6 +122,11 @@ test("creates an expense with validated receipt metadata and custom fields", asy
     );
 
     assert.equal(expense.status, "draft");
+    assert.equal(String(expense.organizationId), String(harness.organization._id));
+    assert.notEqual(
+      String(expense.organizationId),
+      String(harness.defaultOrganization._id),
+    );
     assert.equal(expense.reference, "INV-2026-10");
     assert.equal(expense.expenseType, "reimbursable");
     assert.equal(expense.supplierId, "supplier-17");
@@ -119,6 +141,24 @@ test("creates an expense with validated receipt metadata and custom fields", asy
   } finally {
     await fs.rm(tempDir, { recursive: true, force: true });
   }
+});
+
+test("rejects creating an expense for an employee without an organization", async () => {
+  const harness = createExpenseService(undefined, {
+    employeeOrganizationId: null,
+  });
+  await assert.rejects(
+    harness.service.createExpense(
+      {
+        id: new Types.ObjectId().toString(),
+        name: "Test Employee",
+        email: "employee@example.test",
+        role: "employee",
+      },
+      { status: "draft" },
+    ),
+    error => error.getStatus() === 400 && /not assigned to an organization/i.test(error.message),
+  );
 });
 
 test("edits and resubmits an owned correction-requested expense with custom fields", async () => {
