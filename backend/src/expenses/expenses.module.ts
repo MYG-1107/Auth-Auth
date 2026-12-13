@@ -18,6 +18,8 @@ import {
 } from './schemas/notification.schema';
 import { ExpensesController } from './expenses.controller';
 import { ExpensesService } from './expenses.service';
+import { AuditLogsController } from './audit-logs.controller';
+import { AuditLogsService } from './audit-logs.service';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
 
@@ -33,8 +35,12 @@ import { NotificationsService } from './notifications.service';
       { name: Notification.name, schema: NotificationSchema },
     ]),
   ],
-  controllers: [ExpensesController, NotificationsController],
-  providers: [ExpensesService, NotificationsService],
+  controllers: [
+    ExpensesController,
+    NotificationsController,
+    AuditLogsController,
+  ],
+  providers: [ExpensesService, NotificationsService, AuditLogsService],
   exports: [MongooseModule, ExpensesService],
 })
 export class ExpensesModule {}
