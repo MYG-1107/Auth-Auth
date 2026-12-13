@@ -45,7 +45,7 @@ function createExpenseService(expense) {
   };
   const notificationModel = { create: async entry => entry };
   const userModel = {
-    findOne: () => queryResult(manager),
+    findById: () => queryResult({ managerId: manager._id }),
   };
   return {
     service: new ExpensesService(
