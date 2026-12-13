@@ -20,6 +20,8 @@ import { memoryStorage } from 'multer';
 import { Response } from 'express';
 import { SessionAuthGuard } from '../auth/session-auth.guard';
 import { AuthenticatedRequest } from '../auth/auth.request';
+import { Roles } from '../auth/roles.decorator';
+import { RolesGuard } from '../auth/roles.guard';
 import { ExpensesService, UploadedReceiptFile } from './expenses.service';
 import { CreateExpenseDto, UpdateExpenseDto } from './dto/expense.dto';
 import {
@@ -36,7 +38,7 @@ const receiptUploadInterceptor = FileInterceptor('receipt', {
 });
 
 @Controller('expenses')
-@UseGuards(SessionAuthGuard)
+@UseGuards(SessionAuthGuard, RolesGuard)
 export class ExpensesController {
   constructor(private readonly expensesService: ExpensesService) {}
 
@@ -48,6 +50,7 @@ export class ExpensesController {
   }
 
   @Get('approvals')
+  @Roles('manager', 'finance', 'admin')
   async listApprovalQueue(@Req() req: AuthenticatedRequest) {
     return this.expensesService.listApprovalQueue(
       this.requireAuthenticatedUser(req),
@@ -62,6 +65,7 @@ export class ExpensesController {
   }
 
   @Get('approvals/history')
+  @Roles('manager', 'finance', 'admin')
   async listApprovalHistory(
     @Req() req: AuthenticatedRequest,
     @Query('action') action?: string,
@@ -75,6 +79,7 @@ export class ExpensesController {
   }
 
   @Post(':id/approve')
+  @Roles('manager', 'finance', 'admin')
   @HttpCode(HttpStatus.OK)
   async approveExpense(
     @Req() req: AuthenticatedRequest,
@@ -90,6 +95,7 @@ export class ExpensesController {
   }
 
   @Post(':id/reject')
+  @Roles('manager', 'finance', 'admin')
   @HttpCode(HttpStatus.OK)
   async rejectExpense(
     @Req() req: AuthenticatedRequest,
@@ -107,6 +113,7 @@ export class ExpensesController {
   }
 
   @Post(':id/request-correction')
+  @Roles('manager', 'finance', 'admin')
   @HttpCode(HttpStatus.OK)
   async requestCorrection(
     @Req() req: AuthenticatedRequest,
@@ -124,6 +131,7 @@ export class ExpensesController {
   }
 
   @Post(':id/escalate')
+  @Roles('manager')
   @HttpCode(HttpStatus.OK)
   async escalateExpense(
     @Req() req: AuthenticatedRequest,
@@ -141,6 +149,7 @@ export class ExpensesController {
   }
 
   @Post(':id/mark-paid')
+  @Roles('finance', 'admin')
   @HttpCode(HttpStatus.OK)
   async markExpensePaid(
     @Req() req: AuthenticatedRequest,
@@ -157,6 +166,7 @@ export class ExpensesController {
   }
 
   @Post(':id/mark-processed')
+  @Roles('finance', 'admin')
   @HttpCode(HttpStatus.OK)
   async markExpenseProcessed(
     @Req() req: AuthenticatedRequest,
@@ -204,6 +214,7 @@ export class ExpensesController {
   }
 
   @Get('finance/dashboard')
+  @Roles('finance', 'admin')
   async getFinanceDashboard(@Req() req: AuthenticatedRequest) {
     return this.expensesService.listFinanceDashboard(
       this.requireAuthenticatedUser(req),
