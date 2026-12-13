@@ -285,6 +285,8 @@
       draft: { label: "Draft", cls: "status-pending" },
       pending: { label: "Pending review", cls: "status-pending" },
       approved: { label: "Approved", cls: "status-approved" },
+      paid: { label: "Paid", cls: "status-approved" },
+      processed: { label: "Processed", cls: "status-approved" },
       rejected: { label: "Rejected", cls: "status-rejected" },
       changes_requested: { label: "Needs changes", cls: "status-rejected" },
       correction_requested: { label: "Correction requested", cls: "status-rejected" },
