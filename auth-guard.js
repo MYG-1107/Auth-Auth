@@ -8,17 +8,17 @@
     window.location.replace(loginUrl + "?next=" + next);
   }
 
-  function enableDemoPreview(signOutButton) {
+  function enableDemoPreview(signOutButtons) {
     document.body.removeAttribute("data-protected");
-    if (signOutButton) {
+    signOutButtons.forEach(signOutButton => {
       signOutButton.addEventListener("click", () => {
         sessionStorage.removeItem(demoKey);
         window.location.replace(loginUrl);
       });
-    }
+    });
   }
 
-  const signOutButton = document.querySelector("[data-demo-logout]");
+  const signOutButtons = Array.from(document.querySelectorAll("[data-demo-logout]"));
   let demoSession = null;
   try {
     demoSession = JSON.parse(sessionStorage.getItem(demoKey) || "null");
@@ -28,7 +28,7 @@
 
   // The demo entry remains an explicitly labelled, non-authenticated UI preview.
   if (demoSession && demoSession.mode === "demo-preview") {
-    enableDemoPreview(signOutButton);
+    enableDemoPreview(signOutButtons);
     return;
   }
 
@@ -59,18 +59,20 @@
         avatar.setAttribute("aria-label", "Signed in as " + result.user.name);
       }
 
-      if (signOutButton && logoutPath) {
-        signOutButton.addEventListener("click", async () => {
-          signOutButton.disabled = true;
-          try {
-            await fetch(base + logoutPath, {
-              method: "POST",
-              credentials: "include",
-              headers: { "X-CSRF-Token": result.csrfToken }
-            });
-          } finally {
-            window.location.replace(loginUrl);
-          }
+      if (signOutButtons.length && logoutPath) {
+        signOutButtons.forEach(signOutButton => {
+          signOutButton.addEventListener("click", async () => {
+            signOutButtons.forEach(button => { button.disabled = true; });
+            try {
+              await fetch(base + logoutPath, {
+                method: "POST",
+                credentials: "include",
+                headers: { "X-CSRF-Token": result.csrfToken }
+              });
+            } finally {
+              window.location.replace(loginUrl);
+            }
+          });
         });
       }
     })

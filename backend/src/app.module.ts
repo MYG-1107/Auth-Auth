@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AdminModule } from './admin/admin.module';
 import { AuthModule } from './auth/auth.module';
 import { EmailModule } from './email/email.module';
+import { ExpensesModule } from './expenses/expenses.module';
 import { HealthController } from './health.controller';
 import { validateEnvironment } from './config/environment';
 
@@ -15,9 +17,12 @@ import { validateEnvironment } from './config/environment';
       envFilePath: '.env',
       validate: validateEnvironment,
     }),
-    // ConfigModule.forRoot validates and loads MONGODB_URI before this
-    // synchronous module registration is constructed.
-    MongooseModule.forRoot(process.env.MONGODB_URI || ''),
+    MongooseModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        uri: configService.get<string>('MONGODB_URI'),
+      }),
+    }),
     ThrottlerModule.forRoot([
       {
         name: 'default',
@@ -27,6 +32,8 @@ import { validateEnvironment } from './config/environment';
     ]),
     EmailModule,
     AuthModule,
+    ExpensesModule,
+    AdminModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

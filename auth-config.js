@@ -1,7 +1,11 @@
 // Public frontend configuration only. Safe to expose in browser source.
-// Public origin of the deployed NestJS authentication API.
+// Use the local API for localhost previews and the deployed API elsewhere.
+const isLocalFrontend = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+
 window.EXPENSEDESK_AUTH_CONFIG = Object.freeze({
-  apiBaseUrl: "https://expensedesk-auth-api-ddsb.onrender.com",
+  apiBaseUrl: isLocalFrontend
+    ? `http://${window.location.hostname}:3000`
+    : "https://expensedesk-auth-api-ddsb.onrender.com",
   endpoints: Object.freeze({
     register: "/api/v1/auth/register",
     login: "/api/v1/auth/login",

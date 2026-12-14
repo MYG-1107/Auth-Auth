@@ -27,6 +27,9 @@ Implemented API workflows:
 - Forgot-password requests with generic anti-enumeration responses.
 - Single-use password reset tokens (30-minute expiry) and session revocation.
 - Welcome, verification and password-reset email templates sent using the Resend Node.js SDK.
+- Employee expense submission, private receipt retrieval and correction/resubmission.
+- Full-screen expense creation/editing with draft saves, receipt previews, category/look-up values and dynamic custom fields; successful submissions return to Dashboard.
+- Role-gated manager approval workspace with assigned-only queues, self-approval prevention, spending limits, escalation, decision notes and approval history.
 - DTO validation, exact-origin CORS, security headers and request throttling.
 
 See [backend/README.md](backend/README.md) for local setup, Render deployment, environment variables, routes, cookie requirements and security notes. The root [render.yaml](render.yaml) defines the Render Blueprint. See [docs/RESEND_EMAIL_INTEGRATION.md](docs/RESEND_EMAIL_INTEGRATION.md) for the Resend account checklist.
@@ -75,7 +78,7 @@ Test the login/refresh/`/auth/me` flow in every browser version you intend to su
 
 The login page includes a separate **Open the dashboard demo preview** action. It sets a temporary `sessionStorage` flag so the existing dashboard can be inspected in the same browser tab. This is not authentication and must never protect real data.
 
-The dashboard currently contains prototype/sample expense UI. Production expense CRUD, organization/tenant scoping, manager approval-limit enforcement, finance permissions and audit logging remain separate implementation work. No real employee or financial data should be entered until those controls are implemented and tested.
+Employee claims and manager decisions are persisted, with server-side assignment, self-approval and spending-limit checks. Finance/admin accounts can review escalated expenses routed to them. Organization-specific tenant assignment and organization-wide finance reporting are not implemented. Local receipt files are private and access-controlled but require durable private storage before production deployment. Continue using test data until those deployment and tenant controls are reviewed.
 
 ## Run the static frontend locally
 
@@ -99,6 +102,8 @@ npm run start:dev
 ```
 
 Configure the environment variables in `backend/.env` before starting the API. Never commit the real `.env` file.
+
+Existing manager accounts receive the default INR 10,000 approval limit through the migration. From `backend/`, run `npm run migrate:manager-limits` once after configuring `MONGODB_URI`. Run `npm test` to build the API and execute the expense-form and approval-service tests.
 
 ## SEO and deployment
 

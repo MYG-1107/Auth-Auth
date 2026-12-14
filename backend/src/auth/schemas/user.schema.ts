@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument } from 'mongoose';
+import { HydratedDocument, Types } from 'mongoose';
 
 export type UserDocument = HydratedDocument<User>;
 export type UserRole = 'employee' | 'manager' | 'finance' | 'admin';
@@ -17,6 +17,18 @@ export class User {
 
   @Prop({ type: String, enum: ['employee', 'manager', 'finance', 'admin'], default: 'employee' })
   role!: UserRole;
+
+  @Prop({ type: Types.ObjectId, ref: 'Organization', index: true })
+  organizationId?: Types.ObjectId;
+
+  @Prop({ type: Types.ObjectId, ref: 'User' })
+  managerId?: Types.ObjectId;
+
+  @Prop({ type: Number, min: 0, default: 10_000 })
+  approvalLimit!: number;
+
+  @Prop({ type: String, uppercase: true, trim: true, maxlength: 3, default: 'INR' })
+  approvalLimitCurrency!: string;
 
   @Prop({ default: false })
   isEmailVerified!: boolean;

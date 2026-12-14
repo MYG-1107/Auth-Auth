@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Resend } from 'resend';
+import { ExpenseEmailType } from './email-outbox.schema';
 
 @Injectable()
 export class ResendEmailService {
@@ -21,6 +22,7 @@ export class ResendEmailService {
     email: string,
     name: string,
     verificationUrl: string,
+    idempotencyKey?: string,
   ): Promise<string> {
     const safeName = this.escapeHtml(name);
     const html = this.emailLayout(
@@ -30,14 +32,20 @@ export class ResendEmailService {
       '<p>This link expires in 24 hours and can only be used once.</p>',
     );
 
-    return this.send(email, 'Verify your ExpenseDesk email', html,
-      'Hello ' + name + ', verify your email: ' + verificationUrl);
+    return this.send(
+      email,
+      'Verify your ExpenseDesk email',
+      html,
+      'Hello ' + name + ', verify your email: ' + verificationUrl,
+      idempotencyKey,
+    );
   }
 
   async sendPasswordResetEmail(
     email: string,
     name: string,
     resetUrl: string,
+    idempotencyKey?: string,
   ): Promise<string> {
     const safeName = this.escapeHtml(name);
     const html = this.emailLayout(
@@ -47,11 +55,20 @@ export class ResendEmailService {
       '<p>This link expires in 30 minutes and can only be used once. If you did not request this, you can ignore this email.</p>',
     );
 
-    return this.send(email, 'Reset your ExpenseDesk password', html,
-      'Hello ' + name + ', reset your password: ' + resetUrl);
+    return this.send(
+      email,
+      'Reset your ExpenseDesk password',
+      html,
+      'Hello ' + name + ', reset your password: ' + resetUrl,
+      idempotencyKey,
+    );
   }
 
-  async sendWelcomeEmail(email: string, name: string): Promise<string> {
+  async sendWelcomeEmail(
+    email: string,
+    name: string,
+    idempotencyKey?: string,
+  ): Promise<string> {
     const html = this.emailLayout(
       'Welcome to ExpenseDesk',
       '<p>Hello ' + this.escapeHtml(name) + ',</p>' +
@@ -59,8 +76,57 @@ export class ResendEmailService {
       '<p>Keep your account credentials private. ExpenseDesk will never ask you to share your password by email.</p>',
     );
 
-    return this.send(email, 'Welcome to ExpenseDesk', html,
-      'Hello ' + name + ', your email has been verified. You can now sign in to ExpenseDesk.');
+    return this.send(
+      email,
+      'Welcome to ExpenseDesk',
+      html,
+      'Hello ' + name + ', your email has been verified. You can now sign in to ExpenseDesk.',
+      idempotencyKey,
+    );
+  }
+
+  async sendExpenseNotificationEmail(
+    email: string,
+    type: ExpenseEmailType,
+    data: { actorName: string; expenseTitle: string },
+    idempotencyKey: string,
+  ): Promise<string> {
+    const subjects: Record<ExpenseEmailType, string> = {
+      expense_submitted: 'Expense submitted',
+      expense_approved: 'Expense approved',
+      expense_rejected: 'Expense rejected',
+      expense_correction_requested: 'Expense correction requested',
+      expense_resubmitted: 'Expense resubmitted',
+      expense_escalated: 'Expense escalated',
+      expense_processed: 'Expense processed',
+      expense_paid: 'Expense paid',
+    };
+    const descriptions: Record<ExpenseEmailType, string> = {
+      expense_submitted: 'submitted for your review',
+      expense_approved: 'approved',
+      expense_rejected: 'rejected',
+      expense_correction_requested: 'requested a correction for',
+      expense_resubmitted: 'resubmitted for your review',
+      expense_escalated: 'escalated for higher approval',
+      expense_processed: 'marked as processed',
+      expense_paid: 'marked as paid',
+    };
+    const safeActorName = this.escapeHtml(data.actorName);
+    const safeExpenseTitle = this.escapeHtml(data.expenseTitle);
+    const action = descriptions[type];
+    const html = this.emailLayout(
+      subjects[type],
+      `<p>${safeActorName} ${action} the expense <strong>${safeExpenseTitle}</strong>.</p>`,
+    );
+    const text = `${data.actorName} ${action} the expense "${data.expenseTitle}".`;
+
+    return this.send(
+      email,
+      subjects[type],
+      html,
+      text,
+      idempotencyKey,
+    );
   }
 
   private async send(
@@ -68,6 +134,7 @@ export class ResendEmailService {
     subject: string,
     html: string,
     text: string,
+    idempotencyKey?: string,
   ): Promise<string> {
     try {
       const { data, error } = await this.resend.emails.send({
@@ -76,7 +143,7 @@ export class ResendEmailService {
         subject,
         html,
         text,
-      });
+      }, idempotencyKey ? { idempotencyKey } : undefined);
 
       if (error || !data?.id) {
         this.logger.error('Resend did not accept the transactional email.');

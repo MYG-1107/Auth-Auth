@@ -10,7 +10,9 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "start:dev": "ts-node -r tsconfig-paths/register src/main.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.build.json"
+    "typecheck": "tsc --noEmit -p tsconfig.build.json",
+    "migrate:manager-limits": "node scripts/migrate-manager-limits.js",
+    "test": "npm run build && node --test test/*.test.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",
@@ -32,6 +34,7 @@
   "devDependencies": {
     "@types/cookie-parser": "^1.4.9",
     "@types/express": "^5.0.3",
+    "@types/multer": "^2.3.0",
     "@types/node": "^22.19.0",
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",

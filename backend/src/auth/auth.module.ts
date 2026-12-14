@@ -29,6 +29,6 @@ import { Session, SessionSchema } from './schemas/session.schema';
   ],
   controllers: [AuthController],
   providers: [AuthService, SessionAuthGuard],
-  exports: [AuthService],
+  exports: [AuthService, MongooseModule],
 })
 export class AuthModule {}
