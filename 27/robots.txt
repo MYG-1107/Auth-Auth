@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://myg-1107.github.io/Auth-Auth/sitemap.xml

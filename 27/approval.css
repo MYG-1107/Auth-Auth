@@ -1,0 +1,357 @@
+.approval-limit-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 22px;
+  padding: 18px 22px;
+  border: 1px solid #cfe7d9;
+  border-radius: 14px;
+  background: linear-gradient(110deg, #f1fbf5, #fff);
+}
+
+.approval-limit-icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  place-items: center;
+  border-radius: 13px;
+  color: #176b4c;
+  background: #dff4e7;
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.approval-limit-card .card-kicker {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.approval-limit-card strong,
+.approval-limit-card small {
+  display: block;
+}
+
+.approval-limit-card strong {
+  color: #15251d;
+  font-size: 20px;
+}
+
+.approval-limit-card small {
+  margin-top: 3px;
+  color: #69766f;
+  font-size: 12px;
+}
+
+.approval-card {
+  overflow: hidden;
+}
+
+.approval-table {
+  min-width: 1050px;
+}
+
+.approval-table th {
+  white-space: nowrap;
+}
+
+.approval-table td {
+  vertical-align: middle;
+}
+
+.approval-table td:first-child strong,
+.approval-table td:first-child small,
+.approval-employee strong,
+.approval-employee small {
+  display: block;
+}
+
+.approval-table td:first-child strong,
+.approval-expense-number {
+  color: #263b31;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.approval-table td:first-child small,
+.approval-employee small {
+  margin-top: 3px;
+  color: #87918b;
+  font-size: 11px;
+}
+
+.approval-employee strong {
+  color: #24352c;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.approval-amount {
+  color: #263b31;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.approval-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 220px;
+}
+
+.approval-row-actions .button {
+  min-height: 31px;
+  padding: 5px 9px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.approval-icon-button {
+  display: inline-grid;
+  width: 31px;
+  height: 31px;
+  flex: 0 0 31px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #dfe8e2;
+  border-radius: 8px;
+  color: #416052;
+  background: #fff;
+  cursor: pointer;
+  font-size: 15px;
+}
+
+.approval-icon-button:hover {
+  border-color: #9dcbb0;
+  background: #f3fbf6;
+}
+
+.approval-escalate-button {
+  color: #78520a !important;
+  border-color: #f0dda8 !important;
+  background: #fff9e8 !important;
+}
+
+.approval-exceeds-limit {
+  display: block;
+  margin-top: 5px;
+  color: #9b6200;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.approval-self-note {
+  display: block;
+  max-width: 190px;
+  color: #a13d37;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.approval-history-table {
+  min-width: 900px;
+}
+
+.approval-history-note {
+  display: block;
+  max-width: 340px;
+  overflow: hidden;
+  color: #66736b;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.approval-modal {
+  width: min(920px, calc(100vw - 32px));
+  max-height: min(90vh, 900px);
+  overflow-y: auto;
+}
+
+.approval-inspector-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.9fr);
+  gap: 16px;
+}
+
+.approval-info-panel,
+.approval-receipt-panel,
+.approval-timeline-panel {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #e8eee9;
+  border-radius: 12px;
+  background: #fbfdfb;
+}
+
+.approval-info-panel h3,
+.approval-receipt-panel h3,
+.approval-timeline-panel h3 {
+  margin: 0 0 13px;
+  color: #24352c;
+  font-size: 13px;
+}
+
+.approval-info-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 13px;
+  margin: 0;
+}
+
+.approval-info-grid div {
+  min-width: 0;
+}
+
+.approval-info-grid dt {
+  margin-bottom: 3px;
+  color: #7b8880;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.approval-info-grid dd {
+  margin: 0;
+  color: #2d4035;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.approval-info-description {
+  grid-column: 1 / -1;
+}
+
+.approval-receipt-panel img,
+.approval-receipt-panel iframe {
+  display: block;
+  width: 100%;
+  min-height: 180px;
+  max-height: 360px;
+  border: 1px solid #e2e8e4;
+  border-radius: 8px;
+  background: #fff;
+  object-fit: contain;
+}
+
+.approval-receipt-panel iframe {
+  height: 330px;
+}
+
+.approval-receipt-panel [hidden] {
+  display: none !important;
+}
+
+.approval-receipt-panel p {
+  color: #78857d;
+  font-size: 12px;
+}
+
+.approval-receipt-panel .text-button {
+  display: inline-block;
+  margin-top: 10px;
+}
+
+.approval-timeline-panel {
+  margin-top: 16px;
+}
+
+.approval-timeline {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.approval-timeline li {
+  position: relative;
+  padding-left: 17px;
+  color: #56665c;
+  font-size: 12px;
+}
+
+.approval-timeline li::before {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #2e8b61;
+  content: "";
+}
+
+.approval-timeline li strong,
+.approval-timeline li small {
+  display: block;
+}
+
+.approval-timeline li strong {
+  color: #2a3c31;
+}
+
+.approval-timeline li small {
+  margin-top: 3px;
+  color: #7c8981;
+}
+
+.approval-action-modal {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.approval-action-modal form {
+  margin-top: 18px;
+}
+
+.approval-action-modal label {
+  display: block;
+  margin-bottom: 7px;
+  color: #3a4b41;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.approval-action-modal textarea {
+  display: block;
+  width: 100%;
+  min-height: 110px;
+  padding: 11px 12px;
+  border: 1px solid #dfe7e1;
+  border-radius: 9px;
+  color: #24352c;
+  background: #fff;
+  font: inherit;
+  resize: vertical;
+}
+
+.approval-action-modal textarea:focus {
+  outline: 2px solid #a6d7b8;
+  border-color: #55a779;
+}
+
+.approval-action-error {
+  margin: 8px 0 0;
+  color: #a13d37;
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .approval-inspector-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .approval-info-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .approval-limit-card {
+    align-items: flex-start;
+    padding: 15px;
+  }
+
+  .approval-limit-card strong {
+    font-size: 17px;
+  }
+}
